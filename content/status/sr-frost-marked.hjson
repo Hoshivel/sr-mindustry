@@ -1,0 +1,6 @@
+name: Frost Marked
+color: 72dcff
+damage: 0.05
+speedMultiplier: 0.62
+reloadMultiplier: 0.85
+effect: freezing

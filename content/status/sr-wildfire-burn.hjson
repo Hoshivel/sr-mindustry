@@ -1,0 +1,6 @@
+name: Wildfire Burn
+color: ff7a3d
+damage: 0.35
+speedMultiplier: 1.0
+reloadMultiplier: 1.0
+effect: burning

@@ -1,0 +1,12 @@
+{
+  "name": "sr-mindustry",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shattered Realms: Elemental Maze TD — Mindustry v7/v8 mod (PC & Android) with 6x6 Astrolabe mini-game",
+  "scripts": {
+    "gen-assets": "node tools/gen-assets.mjs",
+    "verify": "node tools/verify-and-pack.mjs",
+    "build": "node tools/gen-assets.mjs --check && node tools/verify-and-pack.mjs"
+  }
+}

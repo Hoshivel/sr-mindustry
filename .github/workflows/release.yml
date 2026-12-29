@@ -1,0 +1,71 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Check deterministic pixel assets
+        run: node tools/gen-assets.mjs --check
+
+      - name: Verify and pack mod archive
+        run: node tools/verify-and-pack.mjs
+
+      - name: Verify release tag matches package.json and mod.hjson version
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("node:fs");
+            const tag = process.env.TAG_NAME || "";
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const modText = fs.readFileSync("mod.hjson", "utf8");
+            const m = modText.match(/^\s*version:\s*"([^"]+)"/m);
+            const modVer = m ? m[1] : "";
+            const expected = "v" + pkg.version;
+            if (tag !== expected || pkg.version !== modVer) {
+              console.error(`Tag/version mismatch: tag=${tag}, package.json=${pkg.version}, mod.hjson=${modVer}`);
+              process.exit(1);
+            }
+            console.log(`[OK] Release tag matches version: ${tag}`);
+          '
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          NOTES_FILE="$(mktemp)"
+          cat > "$NOTES_FILE" <<EOF
+          ## Shattered Realms: Elemental Maze TD (${TAG_NAME}) — Mindustry [v146]
+
+          - **Supported Platforms**: Mindustry v7 (build 146+) and v8 (build 160+) on **PC & Android**.
+          - **Direct Import**: In Mindustry -> Mods -> Import Mod -> Import from GitHub -> enter \`Hoshivel/sr-mindustry\`.
+          - **Contents**: 4 elemental PowerTurrets, Bastion Wall, Star Conduit, 5 cross-turret elemental chain reactions, and the 6x6 Astrolabe tactical puzzle & endless relic draft mini-game.
+          - **iOS Limitation**: iOS builds of Mindustry disable Rhino JS mods; HJSON blocks still load, while scripted elemental reactions and the Astrolabe UI require PC or Android.
+          - **Verification Status**: Automated checks (deterministic PNG, strict Rhino ES5 lexer, HJSON parser, 4-locale bundle parity, 6/6 puzzle proofs, mock runtime, ZIP CRC32) pass. Live Mindustry PC/Android client startup verification is pending (\`待實機啟動確認\`).
+          EOF
+          gh release create "$TAG_NAME" \
+            dist/sr-mindustry-*.zip \
+            dist/SHA256SUMS.txt \
+            --title "sr-mindustry ${TAG_NAME} [v146]" \
+            --notes-file "$NOTES_FILE"
+          rm -f "$NOTES_FILE"
