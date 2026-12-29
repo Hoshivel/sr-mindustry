@@ -1,0 +1,14 @@
+type: Wall
+name: Star Conduit
+description: Astral relay beacon. Tap or click on PC and Android to open the 6x6 Astrolabe tactical mini-game and reaction codex.
+size: 2
+health: 960
+absorbLasers: false
+flashHit: true
+requirements: [
+  copper/18
+  silicon/14
+  metaglass/10
+]
+category: effect
+research: core-shard

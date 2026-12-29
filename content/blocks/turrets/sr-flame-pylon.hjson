@@ -1,0 +1,40 @@
+type: PowerTurret
+name: Flame Pylon
+description: Fires molten ember bolts that inflict Wildfire Burn and detonate Vine Rooted or Frost Marked enemies.
+size: 2
+health: 920
+range: 170
+reload: 22
+recoil: 2
+shake: 1
+rotateSpeed: 6
+inaccuracy: 2
+targetAir: true
+targetGround: true
+shootSound: flame
+consumes: {
+  power: 4.2
+}
+shootType: {
+  type: BasicBulletType
+  speed: 5.5
+  lifetime: 32
+  damage: 22
+  splashDamage: 16
+  splashDamageRadius: 24
+  width: 9
+  height: 12
+  frontColor: ffe082
+  backColor: ff6d2d
+  status: sr-wildfire-burn
+  statusDuration: 240
+  hitEffect: hitFlameSmall
+  despawnEffect: hitFlameSmall
+}
+requirements: [
+  copper/65
+  lead/40
+  silicon/30
+]
+category: turret
+research: duo

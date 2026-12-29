@@ -1,0 +1,41 @@
+type: PowerTurret
+name: Vine Snare
+description: Releases thorny spore rounds that inflict Vine Rooted, slowing enemies and priming Vine Burn or Scatter Trap.
+size: 2
+health: 880
+range: 185
+reload: 42
+recoil: 1.5
+shake: 0.5
+rotateSpeed: 5
+inaccuracy: 3
+targetAir: false
+targetGround: true
+shootSound: sap
+consumes: {
+  power: 3.8
+}
+shootType: {
+  type: BasicBulletType
+  speed: 4.8
+  lifetime: 40
+  damage: 14
+  splashDamage: 10
+  splashDamageRadius: 34
+  width: 10
+  height: 10
+  frontColor: b6f5a3
+  backColor: 3b9e56
+  status: sr-vine-rooted
+  statusDuration: 320
+  hitEffect: sporeSlowed
+  despawnEffect: sporeSlowed
+}
+requirements: [
+  copper/50
+  lead/45
+  graphite/25
+  silicon/20
+]
+category: turret
+research: duo

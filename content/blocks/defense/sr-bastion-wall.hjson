@@ -1,0 +1,16 @@
+type: Wall
+name: Bastion Wall
+description: Reinforced astral maze wall that absorbs lasers and amplifies Rift Repulsor Wall Slam reactions.
+size: 2
+health: 2200
+armor: 6
+absorbLasers: true
+flashHit: true
+chanceDeflect: 0
+requirements: [
+  copper/24
+  titanium/16
+  graphite/12
+]
+category: defense
+research: copper-wall-large

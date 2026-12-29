@@ -1,0 +1,6 @@
+name: Vine Rooted
+color: 5dd16f
+damage: 0.14
+speedMultiplier: 0.38
+reloadMultiplier: 0.9
+effect: sporeSlowed

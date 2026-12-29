@@ -1,0 +1,41 @@
+type: PowerTurret
+name: Rift Repulsor
+description: Emits high-knockback astral shockwaves that slam enemies into Bastion Walls or spread Vine Rooted spores.
+size: 2
+health: 1040
+range: 165
+reload: 56
+recoil: 3.5
+shake: 2
+rotateSpeed: 4.8
+inaccuracy: 1
+targetAir: true
+targetGround: true
+shootSound: pulseBlast
+consumes: {
+  power: 6.2
+}
+shootType: {
+  type: BasicBulletType
+  speed: 5.8
+  lifetime: 30
+  damage: 28
+  splashDamage: 26
+  splashDamageRadius: 40
+  knockback: 18
+  width: 11
+  height: 11
+  frontColor: f0d4ff
+  backColor: 8f56d9
+  hitColor: "c99dff"
+  hitEffect: hitBulletColor
+  despawnEffect: hitBulletColor
+}
+requirements: [
+  lead/55
+  titanium/35
+  graphite/30
+  silicon/40
+]
+category: turret
+research: duo

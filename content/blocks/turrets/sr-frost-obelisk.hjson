@@ -1,0 +1,39 @@
+type: PowerTurret
+name: Frost Obelisk
+description: Launches cryo laser bolts that apply Frost Marked and slow enemies. Three stacks trigger a Shatter Burst.
+size: 2
+health: 960
+range: 205
+reload: 32
+recoil: 1.5
+shake: 0.5
+rotateSpeed: 5.5
+inaccuracy: 0
+targetAir: true
+targetGround: true
+shootSound: laser
+consumes: {
+  power: 4.8
+}
+shootType: {
+  type: LaserBoltBulletType
+  speed: 7.0
+  lifetime: 30
+  damage: 20
+  width: 4
+  height: 11
+  frontColor: e0f7ff
+  backColor: 49b8f0
+  status: sr-frost-marked
+  statusDuration: 300
+  hitEffect: freezing
+  despawnEffect: freezing
+}
+requirements: [
+  copper/55
+  titanium/30
+  silicon/35
+  metaglass/20
+]
+category: turret
+research: duo
