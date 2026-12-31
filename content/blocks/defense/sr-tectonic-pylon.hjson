@@ -1,0 +1,25 @@
+type: ShockwaveTower
+name: Tectonic Pylon
+description: Seismic shockwave tower that intercepts hostile projectiles and dramatically amplifies nearby Rift Repulsor Wall Slams.
+size: 2
+health: 1380
+range: 128
+reload: 75
+bulletDamage: 140
+shake: 2.5
+shootSound: explosion
+waveColor: f0b85b
+heatColor: ff8a3d
+shapeColor: f5d07a
+consumes: {
+  power: 3.6
+}
+requirements: [
+  copper/50
+  lead/55
+  titanium/35
+  graphite/35
+  silicon/30
+]
+category: defense
+research: copper-wall-large

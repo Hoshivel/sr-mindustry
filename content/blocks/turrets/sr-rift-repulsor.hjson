@@ -1,6 +1,6 @@
 type: PowerTurret
 name: Rift Repulsor
-description: Emits high-knockback astral shockwaves that slam enemies into Bastion Walls or spread Vine Rooted spores.
+description: Emits high-knockback astral shockwaves that slam enemies into Bastion Walls or Tectonic Pylons and spread Briar Bind spores.
 size: 2
 health: 1040
 range: 165
@@ -11,7 +11,7 @@ rotateSpeed: 4.8
 inaccuracy: 1
 targetAir: true
 targetGround: true
-shootSound: pulseBlast
+shootSound: shoot
 consumes: {
   power: 6.2
 }
@@ -27,7 +27,7 @@ shootType: {
   height: 11
   frontColor: f0d4ff
   backColor: 8f56d9
-  hitColor: "c99dff"
+  hitColor: c99dff
   hitEffect: hitBulletColor
   despawnEffect: hitBulletColor
 }

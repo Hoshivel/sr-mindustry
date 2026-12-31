@@ -1,0 +1,40 @@
+type: PowerTurret
+name: Astral Prism
+description: Projects a multi-element catalyst starlight beam that inflicts Astral Vulnerable (+25% reaction damage) and catalyzes existing marks.
+size: 2
+health: 1120
+range: 195
+reload: 52
+recoil: 2.5
+shake: 1.5
+rotateSpeed: 4.5
+inaccuracy: 0
+targetAir: true
+targetGround: true
+shootSound: shoot
+consumes: {
+  power: 7.5
+}
+shootType: {
+  type: LaserBulletType
+  length: 195
+  width: 18
+  damage: 54
+  colors: [
+    f5d07a66
+    ffe69c
+    ffffff
+  ]
+  status: sr-astral-vulnerable
+  statusDuration: 300
+  hitColor: f5d07a
+  hitEffect: hitLaserColor
+}
+requirements: [
+  copper/70
+  titanium/45
+  silicon/50
+  metaglass/35
+]
+category: turret
+research: lancer

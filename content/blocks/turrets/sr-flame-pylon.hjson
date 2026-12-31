@@ -11,7 +11,7 @@ rotateSpeed: 6
 inaccuracy: 2
 targetAir: true
 targetGround: true
-shootSound: flame
+shootSound: shoot
 consumes: {
   power: 4.2
 }
@@ -26,6 +26,9 @@ shootType: {
   height: 12
   frontColor: ffe082
   backColor: ff6d2d
+  trailColor: ff8c42
+  trailLength: 6
+  trailWidth: 2
   status: sr-wildfire-burn
   statusDuration: 240
   hitEffect: hitFlameSmall

@@ -1,6 +1,6 @@
 type: PowerTurret
 name: Frost Obelisk
-description: Launches cryo laser bolts that apply Frost Marked and slow enemies. Three stacks trigger a Shatter Burst.
+description: Launches cryo laser bolts that apply Frost Marked and slow enemies. Three stacks trigger Permafrost Shatter.
 size: 2
 health: 960
 range: 205
@@ -11,7 +11,7 @@ rotateSpeed: 5.5
 inaccuracy: 0
 targetAir: true
 targetGround: true
-shootSound: laser
+shootSound: shoot
 consumes: {
   power: 4.8
 }

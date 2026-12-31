@@ -1,0 +1,7 @@
+name: Permafrost Shatter
+color: 9ef0ff
+damage: 0.25
+speedMultiplier: 0.22
+reloadMultiplier: 0.72
+healthMultiplier: 0.82
+effect: freezing
