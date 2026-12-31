@@ -1,0 +1,7 @@
+name: Astral Vulnerable
+color: f5d07a
+damage: 0.10
+speedMultiplier: 0.90
+reloadMultiplier: 0.92
+healthMultiplier: 0.78
+effect: hitLaserColor

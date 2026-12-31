@@ -1,6 +1,6 @@
 type: PowerTurret
 name: Vine Snare
-description: Releases thorny spore rounds that inflict Vine Rooted, slowing enemies and priming Vine Burn or Scatter Trap.
+description: Releases thorny spore rounds that inflict Vine Rooted, slowing enemies and priming Wildfire or Briar Bind.
 size: 2
 health: 880
 range: 185
@@ -11,7 +11,7 @@ rotateSpeed: 5
 inaccuracy: 3
 targetAir: false
 targetGround: true
-shootSound: sap
+shootSound: shoot
 consumes: {
   power: 3.8
 }

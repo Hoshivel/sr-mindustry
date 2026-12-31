@@ -1,0 +1,24 @@
+type: MendProjector
+name: Cryo Mender
+description: Frost-aura repair and cooling projector. Restores nearby structures and boosts Frost Shatter resonance within its cooling field.
+size: 2
+health: 920
+range: 92
+reload: 210
+healPercent: 12
+phaseBoost: 8
+phaseRangeBoost: 24
+baseColor: 66dcff
+phaseColor: c2f4ff
+consumes: {
+  power: 2.4
+}
+requirements: [
+  copper/45
+  lead/45
+  titanium/25
+  silicon/35
+  metaglass/20
+]
+category: defense
+research: mend-projector

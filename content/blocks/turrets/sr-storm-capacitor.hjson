@@ -1,0 +1,44 @@
+type: PowerTurret
+name: Storm Capacitor
+description: Discharges chained high-voltage arcs that inflict Electrified Mist and conduct storm surges through Frosted or Vined targets.
+size: 2
+health: 980
+range: 165
+reload: 34
+recoil: 2
+shake: 1
+rotateSpeed: 6.2
+inaccuracy: 4
+targetAir: true
+targetGround: true
+shootSound: shoot
+consumes: {
+  power: 5.4
+}
+shootType: {
+  type: LightningBulletType
+  damage: 28
+  lightningLength: 22
+  lightningLengthRand: 6
+  lightningColor: 6eeeff
+  status: sr-electrified-mist
+  statusDuration: 240
+  hitEffect: hitLancer
+  lightningType: {
+    type: BulletType
+    damage: 28
+    hitEffect: hitLancer
+    despawnEffect: none
+    hittable: false
+    status: sr-electrified-mist
+    statusDuration: 240
+  }
+}
+requirements: [
+  copper/60
+  lead/55
+  silicon/40
+  titanium/25
+]
+category: turret
+research: arc

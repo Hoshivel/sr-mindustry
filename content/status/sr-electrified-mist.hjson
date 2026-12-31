@@ -1,0 +1,7 @@
+name: Electrified Mist
+color: 5ce6ff
+damage: 0.22
+speedMultiplier: 0.78
+reloadMultiplier: 0.75
+damageMultiplier: 0.88
+effect: electrified

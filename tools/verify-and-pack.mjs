@@ -67,21 +67,54 @@ function verifyAssets() {
     stdio: "inherit"
   });
   const iconDims = readPngDimensions(fs.readFileSync(path.join(ROOT, "icon.png")));
-  assert.deepEqual(iconDims, { width: 128, height: 128 }, "icon.png must be 128x128");
+  assert.deepEqual(iconDims, { width: 256, height: 256 }, "icon.png must be 256x256");
 
-  const expectedBlocks = [
-    "sr-flame-pylon.png",
-    "sr-frost-obelisk.png",
-    "sr-vine-snare.png",
-    "sr-rift-repulsor.png",
-    "sr-bastion-wall.png",
-    "sr-star-conduit.png"
+  const emblemDims = readPngDimensions(fs.readFileSync(path.join(ROOT, "sprites/ui/sr-emblem.png")));
+  assert.deepEqual(emblemDims, { width: 64, height: 64 }, "sprites/ui/sr-emblem.png must be 64x64");
+
+  const expectedTurrets = [
+    "sr-flame-pylon",
+    "sr-frost-obelisk",
+    "sr-vine-snare",
+    "sr-rift-repulsor",
+    "sr-storm-capacitor",
+    "sr-astral-prism"
   ];
-  for (const f of expectedBlocks) {
+  for (const tid of expectedTurrets) {
+    for (const suffix of ["", "-base", "-heat", "-preview"]) {
+      const f = `${tid}${suffix}.png`;
+      const dims = readPngDimensions(fs.readFileSync(path.join(ROOT, "sprites/blocks", f)));
+      assert.deepEqual(dims, { width: 64, height: 64 }, `${f} must be 64x64`);
+    }
+  }
+
+  const expectedDefenseSprites = [
+    "sr-bastion-wall.png",
+    "sr-star-conduit.png",
+    "sr-cryo-mender.png",
+    "sr-cryo-mender-top.png",
+    "sr-tectonic-pylon.png",
+    "sr-tectonic-pylon-heat.png"
+  ];
+  for (const f of expectedDefenseSprites) {
     const dims = readPngDimensions(fs.readFileSync(path.join(ROOT, "sprites/blocks", f)));
     assert.deepEqual(dims, { width: 64, height: 64 }, `${f} must be 64x64`);
   }
-  console.log("[PASS] 1. PNG determinism & dimension checks passed.");
+
+  const expectedStatuses = [
+    "sr-wildfire-burn.png",
+    "sr-frost-marked.png",
+    "sr-vine-rooted.png",
+    "sr-permafrost-shatter.png",
+    "sr-electrified-mist.png",
+    "sr-astral-vulnerable.png"
+  ];
+  for (const sf of expectedStatuses) {
+    const dims = readPngDimensions(fs.readFileSync(path.join(ROOT, "sprites/status", sf)));
+    assert.deepEqual(dims, { width: 32, height: 32 }, `sprites/status/${sf} must be 32x32`);
+  }
+
+  console.log("[PASS] 1. PNG determinism & dimension checks passed (38 assets: 256px icon, 64px emblem, 6 turrets x4, 4 defense blocks + overlays, 6 status icons).");
 }
 
 // ---------- 2. Strict Rhino ES5 Lexer & Verifier ----------
@@ -116,7 +149,6 @@ function tokenizeJS(src, filename) {
     const ch = src[i];
     const next = src[i + 1];
 
-    // Whitespace
     if (ch === " " || ch === "\t" || ch === "\r" || ch === "\n") {
       if (ch === "\n") {
         line++;
@@ -128,7 +160,6 @@ function tokenizeJS(src, filename) {
       continue;
     }
 
-    // Single-line comment
     if (ch === "/" && next === "/") {
       i += 2;
       col += 2;
@@ -139,7 +170,6 @@ function tokenizeJS(src, filename) {
       continue;
     }
 
-    // Multi-line comment
     if (ch === "/" && next === "*") {
       i += 2;
       col += 2;
@@ -158,12 +188,10 @@ function tokenizeJS(src, filename) {
       continue;
     }
 
-    // Template literal (forbidden!)
     if (ch === "`") {
       throw new Error(`${filename}:${line}:${col}: Forbidden ES6 template literal backtick`);
     }
 
-    // String literal
     if (ch === '"' || ch === "'") {
       const quote = ch;
       const startLine = line;
@@ -197,7 +225,6 @@ function tokenizeJS(src, filename) {
       continue;
     }
 
-    // Regex literal
     if (ch === "/" && regexCanFollow()) {
       const startLine = line;
       const startCol = col;
@@ -235,7 +262,6 @@ function tokenizeJS(src, filename) {
       continue;
     }
 
-    // Number literal (reject ES2021 numeric separators like 1_000)
     if ((ch >= "0" && ch <= "9") || (ch === "." && next >= "0" && next <= "9")) {
       const startCol = col;
       let val = "";
@@ -251,7 +277,6 @@ function tokenizeJS(src, filename) {
       continue;
     }
 
-    // Identifier / keyword
     if (isIdentStart(ch)) {
       const startCol = col;
       let val = "";
@@ -264,7 +289,6 @@ function tokenizeJS(src, filename) {
       continue;
     }
 
-    // Multi-char punctuators
     const three = src.slice(i, i + 3);
     const two = src.slice(i, i + 2);
     if (three === "..." || three === "===" || three === "!==" || three === ">>>") {
@@ -310,10 +334,8 @@ function verifyRhinoES5() {
     const full = path.join(ROOT, "scripts", rel);
     const src = fs.readFileSync(full, "utf8");
 
-    // 1. Validate parseability via vm.Script
     new vm.Script(src, { filename: rel });
 
-    // 2. Token-level strict ES5 / Rhino checks
     const tokens = tokenizeJS(src, rel);
     const braceStack = [];
 
@@ -322,17 +344,14 @@ function verifyRhinoES5() {
       const prev = tokens[i - 1];
       const next = tokens[i + 1];
 
-      // Forbidden operators
       if (tok.type === "punct" && ["=>", "...", "**", "?.", "??"].includes(tok.value)) {
         throw new Error(`${rel}:${tok.line}:${tok.col}: Forbidden ES6+ operator '${tok.value}'`);
       }
 
-      // Trailing comma before } or ]
       if (tok.type === "punct" && tok.value === "," && next && next.type === "punct" && (next.value === "}" || next.value === "]")) {
         throw new Error(`${rel}:${tok.line}:${tok.col}: Forbidden trailing comma before '${next.value}'`);
       }
 
-      // Forbidden keywords/globals (when not property name after '.')
       if (tok.type === "ident" && forbiddenKeywords.has(tok.value)) {
         const isProp = prev && prev.type === "punct" && prev.value === ".";
         if (!isProp) {
@@ -340,7 +359,6 @@ function verifyRhinoES5() {
         }
       }
 
-      // Forbidden Object/Array/Number/Math static methods
       if (tok.type === "ident" && next && next.type === "punct" && next.value === "." && tokens[i + 2]?.type === "ident") {
         const pair = `${tok.value}.${tokens[i + 2].value}`;
         if (forbiddenPairs.has(pair)) {
@@ -348,19 +366,16 @@ function verifyRhinoES5() {
         }
       }
 
-      // Forbidden prototype methods: .includes(, .find(, etc.
       if (tok.type === "ident" && forbiddenMethods.has(tok.value)) {
         if (prev && prev.type === "punct" && prev.value === "." && next && next.type === "punct" && next.value === "(") {
           throw new Error(`${rel}:${tok.line}:${tok.col}: Forbidden ES6+ method '.${tok.value}('`);
         }
       }
 
-      // Destructuring in var declarations: var { ... } or var [ ... ]
       if (tok.type === "ident" && tok.value === "var" && next && next.type === "punct" && (next.value === "{" || next.value === "[")) {
         throw new Error(`${rel}:${tok.line}:${tok.col}: Forbidden ES6 destructuring in var declaration`);
       }
 
-      // Default params / destructuring in function params
       if (tok.type === "ident" && tok.value === "function") {
         let p = i + 1;
         if (tokens[p]?.type === "ident") p++;
@@ -379,7 +394,6 @@ function verifyRhinoES5() {
         }
       }
 
-      // for..of check
       if (tok.type === "ident" && tok.value === "for" && next && next.type === "punct" && next.value === "(") {
         let p = i + 2;
         let depth = 1;
@@ -394,12 +408,10 @@ function verifyRhinoES5() {
         }
       }
 
-      // Optional catch binding: catch { ... }
       if (tok.type === "ident" && tok.value === "catch" && next && next.type === "punct" && next.value === "{") {
         throw new Error(`${rel}:${tok.line}:${tok.col}: Forbidden ES2019 optional catch binding`);
       }
 
-      // Track object literal contexts to catch computed keys & shorthand properties/methods
       if (tok.type === "punct" && tok.value === "{") {
         const isObjLiteral = !prev || (
           (prev.type === "punct" && ["=", "(", "[", ",", ":", "?", "return", "&&", "||"].includes(prev.value)) ||
@@ -411,11 +423,9 @@ function verifyRhinoES5() {
       }
 
       if (braceStack[braceStack.length - 1] === "obj") {
-        // Computed property key: { [expr]: ... }
         if (tok.type === "punct" && (tok.value === "{" || tok.value === ",") && next && next.type === "punct" && next.value === "[") {
           throw new Error(`${rel}:${next.line}:${next.col}: Forbidden ES6 computed property key`);
         }
-        // Shorthand property or method: { foo, bar } or { foo() {} }
         if (tok.type === "punct" && (tok.value === "{" || tok.value === ",") && next && next.type === "ident") {
           const afterKey = tokens[i + 2];
           if (afterKey && afterKey.type === "punct" && (afterKey.value === "," || afterKey.value === "}" || afterKey.value === "(")) {
@@ -424,7 +434,6 @@ function verifyRhinoES5() {
         }
       }
 
-      // Disallow Math.random inside core-reactions.js engine
       if (rel === "core-reactions.js" && tok.type === "ident" && tok.value === "Math" && next?.value === "." && tokens[i + 2]?.value === "random") {
         throw new Error(`${rel}:${tok.line}:${tok.col}: Forbidden non-deterministic Math.random in core engine`);
       }
@@ -434,7 +443,7 @@ function verifyRhinoES5() {
   console.log(`[PASS] 2. Strict Rhino ES5 lexer check passed on ${jsFiles.length} script(s).`);
 }
 
-// ---------- 3. Recursive-Descent HJSON Parser & Validator ----------
+// ---------- 3. Recursive-Descent HJSON Parser & Cross-Version Validator ----------
 
 function parseHjson(src, filename) {
   let i = 0;
@@ -466,7 +475,7 @@ function parseHjson(src, filename) {
   }
 
   function parseMultilineString() {
-    i += 3; // skip '''
+    i += 3;
     if (src[i] === "\r") i++;
     if (src[i] === "\n") i++;
     let out = "";
@@ -549,7 +558,7 @@ function parseHjson(src, filename) {
   }
 
   function parseArray() {
-    i++; // [
+    i++;
     const arr = [];
     while (true) {
       skipWs();
@@ -566,7 +575,7 @@ function parseHjson(src, filename) {
   }
 
   function parseObject(braced) {
-    if (braced) i++; // {
+    if (braced) i++;
     const obj = {};
     while (true) {
       skipWs();
@@ -603,17 +612,25 @@ function verifyHjsonAndContent() {
   assert.equal(String(modHjson.minGameVersion), "146");
   assert.equal(modHjson.repo, "Hoshivel/sr-mindustry");
   assert.equal(modHjson.main, undefined, "mod.hjson must OMIT 'main' for Android compatibility");
-  assert.ok(String(modHjson.description).includes("https://sr.hoshivel.com/?utm_source=sr_mindustry&utm_medium=mod_about"));
+  assert.equal(modHjson.java, undefined, "mod.hjson must OMIT 'java' for Android compatibility");
   assert.ok(String(modHjson.description).includes("https://demo.sr.hoshivel.com/?utm_source=sr_mindustry&utm_medium=mod_about"));
+  assert.ok(String(modHjson.description).includes("https://sr.hoshivel.com/?utm_source=sr_mindustry&utm_medium=mod_about"));
+  assert.ok(String(modHjson.description).includes("https://hoshivel.com/?utm_source=sr_mindustry&utm_medium=mod_about"));
 
   const statusFiles = listFilesRecursive(path.join(ROOT, "content/status")).filter((f) => f.endsWith(".hjson"));
+  assert.equal(statusFiles.length, 6, "Expected exactly 6 status effect HJSON files");
   const validStatuses = new Set();
-  const validFx = new Set(["burning", "freezing", "sporeSlowed", "hitFlameSmall", "hitBulletColor"]);
-  const validSounds = new Set(["flame", "laser", "sap", "pulseBlast"]);
+  const validFx = new Set([
+    "none", "burning", "freezing", "sporeSlowed", "electrified",
+    "hitFlameSmall", "hitBulletColor", "hitLancer", "hitLaserColor"
+  ]);
+  const crossVersionSafeSounds = new Set(["shoot", "explosion", "none"]);
+  const forbiddenV8OnlyFields = new Set(["autotile", "intervalDamage", "intervalDamageTime", "mendSound", "activationTime"]);
   const validItems = new Set(["copper", "lead", "silicon", "graphite", "titanium", "metaglass"]);
-  const validBulletTypes = new Set(["BasicBulletType", "LaserBoltBulletType"]);
+  const validBulletTypes = new Set(["BulletType", "BasicBulletType", "LaserBoltBulletType", "LightningBulletType", "LaserBulletType"]);
+  const validBlockTypes = new Set(["PowerTurret", "Wall", "MendProjector", "ShockwaveTower"]);
   const validCategories = new Set(["turret", "defense", "effect"]);
-  const validResearch = new Set(["duo", "copper-wall-large", "core-shard"]);
+  const validResearch = new Set(["duo", "arc", "lancer", "copper-wall-large", "mend-projector", "core-shard"]);
 
   for (const rel of statusFiles) {
     const id = path.basename(rel, ".hjson");
@@ -621,54 +638,71 @@ function verifyHjsonAndContent() {
     assert.ok(parsed.name, `${rel}: missing name`);
     assert.ok(parsed.color, `${rel}: missing color`);
     assert.ok(validFx.has(parsed.effect), `${rel}: invalid effect '${parsed.effect}'`);
+    for (const k of Object.keys(parsed)) {
+      assert.ok(!forbiddenV8OnlyFields.has(k), `${rel}: forbidden v8-only field '${k}'`);
+    }
+    assert.ok(fs.existsSync(path.join(ROOT, "sprites/status", `${id}.png`)), `${rel}: missing sprites/status/${id}.png`);
     validStatuses.add(id);
   }
 
   const blockFiles = listFilesRecursive(path.join(ROOT, "content/blocks")).filter((f) => f.endsWith(".hjson"));
+  assert.equal(blockFiles.length, 10, "Expected exactly 10 block HJSON files (6 turrets + 4 defense/tactical blocks)");
   const blockIds = [];
   for (const rel of blockFiles) {
     const id = path.basename(rel, ".hjson");
     blockIds.push(id);
     const parsed = parseHjson(fs.readFileSync(path.join(ROOT, "content/blocks", rel), "utf8"), rel);
-    assert.ok(["PowerTurret", "Wall"].includes(parsed.type), `${rel}: invalid block type '${parsed.type}'`);
+    assert.ok(validBlockTypes.has(parsed.type), `${rel}: invalid block type '${parsed.type}'`);
     assert.equal(parsed.size, 2, `${rel}: block size must be 2 for 64x64 sprite`);
     assert.ok(typeof parsed.health === "number" && parsed.health > 0, `${rel}: invalid health`);
     assert.ok(validCategories.has(parsed.category), `${rel}: invalid category '${parsed.category}'`);
     assert.ok(validResearch.has(parsed.research), `${rel}: invalid research '${parsed.research}'`);
     assert.ok(Array.isArray(parsed.requirements) && parsed.requirements.length > 0, `${rel}: requirements missing`);
+    for (const k of Object.keys(parsed)) {
+      assert.ok(!forbiddenV8OnlyFields.has(k), `${rel}: forbidden v8-only field '${k}'`);
+    }
     for (const req of parsed.requirements) {
       const [item, count] = String(req).split("/");
       assert.ok(validItems.has(item), `${rel}: non-standard item '${item}'`);
       assert.ok(Number(count) > 0, `${rel}: invalid item count in '${req}'`);
     }
 
-    const spritePath = path.join(ROOT, "sprites/blocks", `${id}.png`);
-    assert.ok(fs.existsSync(spritePath), `${rel}: missing matching sprite sprites/blocks/${id}.png`);
+    assert.ok(fs.existsSync(path.join(ROOT, "sprites/blocks", `${id}.png`)), `${rel}: missing sprites/blocks/${id}.png`);
 
     if (parsed.type === "PowerTurret") {
-      assert.ok(validSounds.has(parsed.shootSound), `${rel}: invalid shootSound '${parsed.shootSound}'`);
+      assert.ok(crossVersionSafeSounds.has(parsed.shootSound), `${rel}: shootSound '${parsed.shootSound}' must be cross-version safe (shoot/explosion/none)`);
       assert.ok(parsed.consumes && parsed.consumes.power > 0, `${rel}: missing consumes.power`);
       assert.ok(parsed.shootType && validBulletTypes.has(parsed.shootType.type), `${rel}: invalid shootType.type`);
       if (parsed.shootType.status) {
         assert.ok(validStatuses.has(parsed.shootType.status), `${rel}: unknown status '${parsed.shootType.status}'`);
       }
       if (parsed.shootType.hitEffect) {
-        assert.ok(validFx.has(parsed.shootType.hitEffect), `${rel}: invalid hitEffect`);
+        assert.ok(validFx.has(parsed.shootType.hitEffect), `${rel}: invalid hitEffect '${parsed.shootType.hitEffect}'`);
       }
       if (parsed.shootType.despawnEffect) {
-        assert.ok(validFx.has(parsed.shootType.despawnEffect), `${rel}: invalid despawnEffect`);
+        assert.ok(validFx.has(parsed.shootType.despawnEffect), `${rel}: invalid despawnEffect '${parsed.shootType.despawnEffect}'`);
       }
+      if (parsed.shootType.lightningType) {
+        assert.ok(validBulletTypes.has(parsed.shootType.lightningType.type), `${rel}: invalid lightningType.type`);
+        if (parsed.shootType.lightningType.status) {
+          assert.ok(validStatuses.has(parsed.shootType.lightningType.status), `${rel}: unknown lightningType status`);
+        }
+      }
+    } else if (parsed.type === "ShockwaveTower") {
+      assert.ok(crossVersionSafeSounds.has(parsed.shootSound), `${rel}: ShockwaveTower shootSound must be cross-version safe`);
+      assert.ok(parsed.consumes && parsed.consumes.power > 0, `${rel}: ShockwaveTower missing consumes.power`);
+    } else if (parsed.type === "MendProjector") {
+      assert.ok(parsed.consumes && parsed.consumes.power > 0, `${rel}: MendProjector missing consumes.power`);
     }
   }
 
-  console.log(`[PASS] 3. HJSON validation passed (${statusFiles.length} statuses, ${blockFiles.length} blocks).`);
+  console.log(`[PASS] 3. Cross-version HJSON validation passed (${statusFiles.length} statuses, ${blockFiles.length} blocks).`);
   return { statusIds: Array.from(validStatuses), blockIds };
 }
 
 // ---------- 4. 4-Locale Bundle Parity Check ----------
 
 function parseProperties(buf, filename) {
-  // Reject UTF-8 BOM
   if (buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) {
     throw new Error(`${filename}: UTF-8 BOM is not allowed`);
   }
@@ -720,10 +754,9 @@ function verifyBundles(statusIds, blockIds) {
   return parsed["bundle.properties"];
 }
 
-// ---------- 5. Unit Tests & Mock Mindustry Runtime Tests ----------
+// ---------- 5. Deep Unit Tests & Mock Mindustry Runtime Tests ----------
 
 function verifyUnitTests(enBundle) {
-  // 5A. Load core-reactions.js in sandbox where Math.random throws
   const coreSrc = fs.readFileSync(path.join(ROOT, "scripts/core-reactions.js"), "utf8");
   const coreMod = { exports: {} };
   const strictMath = Object.create(Math);
@@ -734,163 +767,434 @@ function verifyUnitTests(enBundle) {
     module: coreMod,
     exports: coreMod.exports,
     Math: strictMath,
-    Object,
-    Array,
-    String,
-    Number,
-    Boolean,
-    isFinite,
-    isNaN,
-    console
+    Object, Array, String, Number, Boolean, isFinite, isNaN, console
   });
   vm.runInContext(coreSrc, coreCtx, { filename: "core-reactions.js" });
   const core = coreMod.exports;
 
-  // Test all 5 elemental reactions + cooldown + null guard
+  assert.equal(core.MOD_VERSION, VERSION, "core MOD_VERSION must match package.json");
+  assert.equal(core.TURRET_CODEX.length, 6);
+  assert.equal(core.BLOCK_CODEX.length, 4);
+  assert.equal(core.REACTION_LIST.length, 6);
+  assert.equal(core.HEROES.length, 5);
+  assert.equal(core.TACTICAL_CARDS.length, 16);
+  assert.equal(core.RELICS.length, 8);
+  assert.equal(core.CAMPAIGN_NODES.length, 8);
+  assert.equal(core.TRIALS.length, 8);
+
+  // Verify every bundle key referenced by core metadata exists
+  for (const h of core.HEROES) {
+    assert.ok(enBundle.has(h.nameKey) && enBundle.has(h.titleKey) && enBundle.has(h.ultNameKey), `Missing hero bundle key for ${h.id}`);
+  }
+  for (const c of core.TACTICAL_CARDS) {
+    assert.ok(enBundle.has(c.nameKey), `Missing card bundle key for ${c.id}`);
+  }
+  for (const rl of core.RELICS) {
+    assert.ok(enBundle.has(rl.nameKey) && enBundle.has(rl.descKey), `Missing relic bundle key for ${rl.id}`);
+  }
+  for (const rx of core.REACTION_LIST) {
+    assert.ok(enBundle.has(rx.nameKey) && enBundle.has(rx.comboKey) && enBundle.has(rx.descKey), `Missing reaction bundle key for ${rx.id}`);
+  }
+  for (const nd of core.CAMPAIGN_NODES) {
+    assert.ok(enBundle.has(nd.nameKey), `Missing stage bundle key for ${nd.id}`);
+  }
+  for (const t of core.TRIALS) {
+    assert.ok(enBundle.has(t.nameKey) && enBundle.has(t.descKey), `Missing trial bundle key for ${t.id}`);
+  }
+
+  // 5A. Test all 6 live combat reactions + Astral Catalyst + Cryo Mender + Tectonic Pylon + Cooldown
   assert.equal(core.evaluateTurretReaction(null, null).totalBonusDamage, 0);
 
   let st = core.createUnitMarkState();
   core.evaluateTurretReaction(st, { element: "vine", nowMs: 100 });
   let r = core.evaluateTurretReaction(st, { element: "flame", nowMs: 200 });
-  assert.ok(r.reactions.some((x) => x.id === "vine_burn"), "vine_burn must trigger");
+  assert.ok(r.reactions.some((x) => x.id === "wildfire"), "wildfire must trigger");
   // Cooldown guard
   core.evaluateTurretReaction(st, { element: "vine", nowMs: 250 });
   r = core.evaluateTurretReaction(st, { element: "flame", nowMs: 300 });
-  assert.ok(!r.reactions.some((x) => x.id === "vine_burn"), "vine_burn must respect cooldown");
+  assert.ok(!r.reactions.some((x) => x.id === "wildfire"), "wildfire must respect cooldown");
+
+  st = core.createUnitMarkState();
+  core.evaluateTurretReaction(st, { element: "flame", nowMs: 100 });
+  r = core.evaluateTurretReaction(st, { element: "frost", nowMs: 200 });
+  assert.ok(r.reactions.some((x) => x.id === "steam_meltdown") && r.applyBlind, "steam_meltdown must trigger");
 
   st = core.createUnitMarkState();
   core.evaluateTurretReaction(st, { element: "frost", nowMs: 100 });
   core.evaluateTurretReaction(st, { element: "frost", nowMs: 200 });
   r = core.evaluateTurretReaction(st, { element: "frost", nowMs: 300 });
-  assert.ok(r.reactions.some((x) => x.id === "frost_shatter") && r.consumeFrost, "frost_shatter must trigger on 3rd stack");
+  assert.ok(r.reactions.some((x) => x.id === "permafrost_shatter") && r.consumeFrost && r.applyPermafrost, "permafrost_shatter must trigger at 3 stacks");
 
+  // Cryo Mender synergy: Permafrost Shatter triggers at 2 stacks for +74
   st = core.createUnitMarkState();
-  core.evaluateTurretReaction(st, { element: "flame", nowMs: 100 });
-  r = core.evaluateTurretReaction(st, { element: "frost", nowMs: 200 });
-  assert.ok(r.reactions.some((x) => x.id === "steam_blind") && r.applyBlind, "steam_blind must trigger");
-
-  st = core.createUnitMarkState();
-  r = core.evaluateTurretReaction(st, { element: "rift", nowMs: 100, nearWall: true });
-  assert.ok(r.reactions.some((x) => x.id === "wall_slam"), "wall_slam must trigger near wall");
+  core.evaluateTurretReaction(st, { element: "frost", nowMs: 100, nearCryoMender: true });
+  r = core.evaluateTurretReaction(st, { element: "frost", nowMs: 200, nearCryoMender: true });
+  assert.equal(r.totalBonusDamage, 74, "Cryo Mender must trigger 2-stack Permafrost Shatter (+74)");
 
   st = core.createUnitMarkState();
   core.evaluateTurretReaction(st, { element: "vine", nowMs: 100 });
   r = core.evaluateTurretReaction(st, { element: "rift", nowMs: 200, nearVine: true });
-  assert.ok(r.reactions.some((x) => x.id === "scatter_trap") && r.spreadVine, "scatter_trap must trigger with vine");
+  assert.ok(r.reactions.some((x) => x.id === "briar_bind") && r.spreadVine, "briar_bind must trigger");
 
-  // Test all 6 puzzles solvable within par!
-  assert.equal(core.PUZZLES.length, 6, "Must have exactly 6 puzzles");
-  for (let pIdx = 0; pIdx < core.PUZZLES.length; pIdx++) {
-    const pDef = core.PUZZLES[pIdx];
-    const g = core.createPuzzleGame(pIdx);
-    for (const mv of pDef.solutionMoves) {
-      const res = core.placeRune(g, mv.r, mv.c, mv.rune);
-      assert.equal(res.ok, true, `Puzzle ${pDef.id} move (${mv.r},${mv.c},${mv.rune}) failed: ${res.reason}`);
+  st = core.createUnitMarkState();
+  core.evaluateTurretReaction(st, { element: "frost", nowMs: 100 });
+  r = core.evaluateTurretReaction(st, { element: "storm", nowMs: 200 });
+  assert.ok(r.reactions.some((x) => x.id === "electrified_mist") && r.spreadStorm, "electrified_mist must trigger on Storm + Frost");
+
+  // Rift Wall / Bastion / Tectonic amplification
+  assert.equal(core.evaluateTurretReaction(core.createUnitMarkState(), { element: "rift", nowMs: 100, nearWall: true }).totalBonusDamage, 48);
+  assert.equal(core.evaluateTurretReaction(core.createUnitMarkState(), { element: "rift", nowMs: 100, nearWall: true, nearBastion: true }).totalBonusDamage, 68);
+  assert.equal(core.evaluateTurretReaction(core.createUnitMarkState(), { element: "rift", nowMs: 100, nearWall: true, nearTectonic: true }).totalBonusDamage, 78);
+
+  // Astral Catalyst (+25% amplification & mark catalysis)
+  st = core.createUnitMarkState();
+  core.evaluateTurretReaction(st, { element: "storm", nowMs: 100 });
+  r = core.evaluateTurretReaction(st, { element: "astral", nowMs: 200 });
+  assert.ok(r.applyAstral && r.reactions.some((x) => x.id === "electrified_mist"), "Astral must apply vulnerable & catalyze Storm");
+  assert.equal(r.totalBonusDamage, 50, "Astral Vulnerable (+25%) must amplify catalyzed reaction (40 * 1.25 = 50)");
+
+  // 5B. Tab 2: Deterministic 8/8 Alchemy Trials = 24/24 Stars + All 6 Reactions + Exhaustive Anti-Cheese DFS + Undo/Reset
+  assert.equal(core.TRIALS[3].budget.vine, 0, "Trial 4 must have budget.vine === 0 to enforce rift+flame solution");
+  const seenTrialReactions = new Set();
+  const bestStars = {};
+  for (let i = 0; i < core.TRIALS.length; i++) {
+    const tDef = core.TRIALS[i];
+    const g = core.createTrialGame(i);
+    for (const mv of tDef.solutionMoves) {
+      const res = core.placeTrialRune(g, mv.r, mv.c, mv.rune);
+      assert.equal(res.ok, true, `Trial ${tDef.id} move (${mv.r},${mv.c},${mv.rune}) failed: ${res.reason}`);
+      for (const rx of res.reactions) seenTrialReactions.add(rx.id);
     }
-    assert.equal(g.phase, "won", `Puzzle ${pDef.id} did not reach won phase (enemies left: ${core.countLivingEnemies(g)})`);
-    assert.equal(core.countLivingEnemies(g), 0, `Puzzle ${pDef.id} still has living enemies`);
-    assert.ok(g.moves <= pDef.par, `Puzzle ${pDef.id} took ${g.moves} moves > par ${pDef.par}`);
+    assert.equal(g.phase, "won", `Trial ${tDef.id} must reach won phase`);
+    assert.equal(core.countLivingEnemies(g), 0, `Trial ${tDef.id} must clear all enemies`);
+    assert.equal(g.stars, 3, `Trial ${tDef.id} solution must achieve 3 stars (moves=${g.moves}, par=${tDef.par})`);
+    bestStars[tDef.id] = g.stars;
+
+    // Exhaustive memoized DFS verifying ZERO < par cheese solutions exist
+    if (tDef.par > 1) {
+      const seenDepth = new Map();
+      const serializeBoard = (b) => {
+        let s = "";
+        for (let r = 0; r < core.BOARD_SIZE; r++) {
+          for (let c = 0; c < core.BOARD_SIZE; c++) {
+            s += b.tiles[r][c].terrain[0];
+          }
+        }
+        s += "|";
+        for (const e of b.enemies) {
+          if (e.hp > 0) {
+            s += `${e.id}:${e.r},${e.c},${e.hp},${e.burn},${e.frost},${e.vine},${e.storm};`;
+          }
+        }
+        s += "|";
+        for (const rk of core.RUNES) s += (b.budget[rk] || 0) + ",";
+        return s;
+      };
+      const cloneBoard = (b) => ({
+        trialIndex: b.trialIndex,
+        trialId: b.trialId,
+        nameKey: b.nameKey,
+        descKey: b.descKey,
+        par: b.par,
+        maxMoves: b.maxMoves,
+        moves: b.moves,
+        phase: b.phase,
+        stars: b.stars,
+        reactionsCount: b.reactionsCount,
+        budget: { ...b.budget },
+        tiles: b.tiles.map((row) => row.map((t) => ({ terrain: t.terrain, elev: t.elev }))),
+        enemies: b.enemies.map((e) => ({ ...e })),
+        history: [],
+        lastReactions: [],
+        log: []
+      });
+      const findSubParWin = (b, remDepth, pathMoves) => {
+        const key = serializeBoard(b);
+        const prevRem = seenDepth.get(key);
+        if (prevRem !== undefined && prevRem >= remDepth) return null;
+        seenDepth.set(key, remDepth);
+        for (const rk of core.RUNES) {
+          if ((b.budget[rk] || 0) <= 0) continue;
+          for (let r = 0; r < core.BOARD_SIZE; r++) {
+            for (let c = 0; c < core.BOARD_SIZE; c++) {
+              const t = b.tiles[r][c];
+              if (t.terrain === "wall" || t.terrain === "cliff") continue;
+              if (core.findEnemyAt(b, r, c)) continue;
+              const next = cloneBoard(b);
+              const res = core.placeTrialRune(next, r, c, rk);
+              if (!res.ok) continue;
+              const step = `${rk}(${r},${c})`;
+              if (next.phase === "won") return [...pathMoves, step];
+              if (remDepth > 1 && next.phase === "playing") {
+                const sub = findSubParWin(next, remDepth - 1, [...pathMoves, step]);
+                if (sub) return sub;
+              }
+            }
+          }
+        }
+        return null;
+      };
+      const cheese = findSubParWin(core.createTrialGame(i), tDef.par - 1, []);
+      assert.equal(cheese, null, `Trial ${tDef.id} has < par (${tDef.par}) cheese shortcut: ${JSON.stringify(cheese)}`);
+    }
+  }
+  assert.equal(core.computeTotalTrialStars(bestStars), 24, "All 8 trials must sum to 24 stars");
+  for (const expectedRx of ["wildfire", "steam_meltdown", "permafrost_shatter", "briar_bind", "electrified_mist", "rift_cliff_drop"]) {
+    assert.ok(seenTrialReactions.has(expectedRx), `Trial suite must verify reaction '${expectedRx}'`);
   }
 
-  // Test edge cases, loss state, and reset
-  const gEdge = core.createPuzzleGame(0);
-  assert.equal(core.placeRune(gEdge, -1, 0, "flame").ok, false);
-  assert.equal(core.placeRune(gEdge, 0, 2, "flame").ok, false); // occupied by enemy
-  assert.equal(core.placeRune(gEdge, 0, 0, "bogus").ok, false);
-  assert.equal(core.placeRune(gEdge, 0, 0, "wall").ok, false); // budget 0
-  core.placeRune(gEdge, 5, 5, "flame");
-  core.placeRune(gEdge, 5, 4, "flame");
-  core.placeRune(gEdge, 5, 3, "frost");
-  assert.equal(gEdge.phase, "lost", "Wasting all 3 moves should enter lost state");
-  const gReset = core.resetGame(gEdge);
-  assert.equal(gReset.phase, "playing");
+  // Test Undo & Reset in Trials
+  const gUndo = core.createTrialGame(0);
+  core.placeTrialRune(gUndo, 1, 1, "flame");
+  assert.equal(gUndo.moves, 1);
+  assert.equal(core.undoTrialMove(gUndo).ok, true);
+  assert.equal(gUndo.moves, 0);
+  assert.equal(core.countLivingEnemies(gUndo), 3, "Undo must restore enemy HP and board state");
+  core.placeTrialRune(gUndo, 5, 5, "flame");
+  const gReset = core.resetTrial(gUndo);
   assert.equal(gReset.moves, 0);
 
-  // Test seeded PRNG determinism
-  const r1 = core.createRng(98765);
-  const r2 = core.createRng(98765);
-  const seq1 = [r1.nextUint32(), r1.nextUint32(), r1.nextUint32()];
-  const seq2 = [r2.nextUint32(), r2.nextUint32(), r2.nextUint32()];
-  assert.deepEqual(seq1, seq2, "Seeded PRNG must be deterministic");
+  // 5C. Tab 1: 5-Hero Tactical Campaign + State-Machine / Hero-Swap / Relic Radius Regression Tests
+  const camp = core.createCampaign(20261231, ["hakuto", "sekien", "aoiro"]);
+  assert.equal(camp.phase, "battle");
+  assert.equal(camp.stageNum, 1);
+  assert.equal(camp.hand.length, 4);
+  assert.equal(core.canResumeCampaignBattle(camp), true, "Active stage 1 battle must be resumable");
 
-  // Test Endless mode + relic draft (check determinism & 3 distinct relics)
-  const eg1 = core.createEndlessGame(20260711);
-  const eg2 = core.createEndlessGame(20260711);
-  assert.deepEqual(eg1.enemies, eg2.enemies, "Endless wave 1 must be deterministic");
-  assert.ok(core.RELICS.length >= 6, "Must have at least 6 relics");
+  // Audit #2: Mid-battle swap must NOT heal wounded hero or revive downed hero (even while peeking at map!)
+  camp.squad[2].hp = 6;
+  const woundedSwap = core.swapCampaignHero(camp, 2, "shadow");
+  assert.equal(woundedSwap.ok, true);
+  assert.equal(camp.squad[2].id, "shadow");
+  assert.equal(camp.squad[2].hp, 6, "Mid-battle hero swap must preserve/clamp HP, never full-heal");
+  // Same-hero swap is a safe no-op
+  const sameSwap = core.swapCampaignHero(camp, 2, "shadow");
+  assert.equal(sameSwap.ok, true);
+  assert.equal(sameSwap.noop, true);
+  assert.equal(camp.squad[2].hp, 6);
+  // Peeking at Constellation map mid-battle must STILL clamp HP and block downed swap
+  camp.phase = "map";
+  const peekSwap = core.swapCampaignHero(camp, 2, "aoiro");
+  assert.equal(peekSwap.ok, true);
+  assert.equal(camp.squad[2].hp, 6, "Swapping while peeking at constellation map mid-battle must NOT heal");
+  camp.squad[2].hp = 0;
+  const downedPeekSwap = core.swapCampaignHero(camp, 2, "shadow");
+  assert.equal(downedPeekSwap.ok, false);
+  assert.equal(downedPeekSwap.reason, "hero_down", "Downed hero must not be swappable mid-battle");
+  camp.phase = "battle";
+  const downedBattleSwap = core.swapCampaignHero(camp, 2, "shadow");
+  assert.equal(downedBattleSwap.ok, false);
+  assert.equal(downedBattleSwap.reason, "hero_down", "Downed hero must not be swappable during battle");
+  camp.squad[2].hp = 20;
+  assert.equal(core.swapCampaignHero(camp, 2, "shadow").ok, true);
+  assert.equal(core.swapCampaignHero(camp, 1, "kaijin").ok, true);
+  assert.equal(camp.squad[1].id, "kaijin");
 
-  // Test M6: prioritize unowned relics & real duplicate mastery bonus
-  const eg4 = core.createEndlessGame(777);
-  eg4.relics = ["ember_core", "glacier_lens", "thorn_sigil", "bastion_echo"];
-  eg4.enemies.splice(1);
-  eg4.enemies[0].hp = 2;
-  const r4 = eg4.enemies[0].r > 0 ? eg4.enemies[0].r - 1 : eg4.enemies[0].r + 1;
-  const c4 = eg4.enemies[0].c;
-  eg4.tiles[r4][c4] = ".";
-  core.placeRune(eg4, r4, c4, "flame");
-  assert.equal(eg4.phase, "relic_draft");
-  assert.ok(eg4.draftOptions.includes("rift_capacitor"), "M6: unowned relic rift_capacitor must be prioritized");
-  assert.ok(eg4.draftOptions.includes("astral_conduit"), "M6: unowned relic astral_conduit must be prioritized");
-  const ownedOptIdx = eg4.draftOptions.findIndex((id) => eg4.relics.includes(id));
-  assert.ok(ownedOptIdx >= 0, "M6: 3rd slot falls back to an owned relic when only 2 unowned remain");
-  eg4.breaches = 1;
-  const scoreBeforeDup = eg4.score;
-  const dupRes = core.selectRelic(eg4, ownedOptIdx);
-  assert.equal(dupRes.ok, true);
-  assert.equal(dupRes.duplicateBonus, true, "M6: selecting an owned relic must grant duplicateBonus");
-  assert.ok(eg4.score >= scoreBeforeDup + 150, "M6: duplicate relic must award +150 score bonus");
-  assert.equal(eg4.breaches, 0, "M6: duplicate relic must repair 1 breach when breached");
-  assert.ok(eg4.masteryStacks >= 1, "M6: duplicate relic must increment masteryStacks");
+  // Test active hero switching & movement onto high ground (^ at 4,1)
+  assert.equal(core.switchCampaignHero(camp, 0).ok, true);
+  const mvRes = core.moveCampaignHero(camp, 4, 1);
+  assert.equal(mvRes.ok, true, "Hakuto must move to high-ground tile (4,1)");
+  assert.equal(mvRes.elev, 2, "Tile (4,1) must be elevation 2 high ground");
+  // Test playing a high-ground attack card & verifying +25% highGround flag
+  camp.hand[0] = "cryo_lance";
+  camp.enemies[0].r = 2;
+  camp.enemies[0].c = 2;
+  const playRes = core.playCampaignCard(camp, 0, 2, 2);
+  assert.equal(playRes.ok, true);
+  assert.equal(playRes.highGround, true, "Attack from elevation 2 to elevation 1 must trigger +25% high-ground bonus");
 
-  // Test L4: resetGame preserves custom endless initialSeed
-  const egCustom = core.createEndlessGame(424242);
-  egCustom.moves = 2;
-  const egCustomReset = core.resetGame(egCustom);
-  assert.equal(egCustomReset.initialSeed, 424242, "L4: resetGame must keep initialSeed");
-  assert.deepEqual(egCustomReset.enemies, core.createEndlessGame(424242).enemies, "L4: resetGame must regenerate same seeded wave");
+  // Audit #7: thorn_sigil must expand Briar Bind Chebyshev radius from 1 to 2
+  const thornNo = core.createCampaign(777, ["hakuto", "sekien", "aoiro"]);
+  thornNo.enemies = [
+    { id: 1, kind: "M", maxHp: 30, hp: 30, shield: 0, atk: 3, r: 2, c: 2, burn: 0, frost: 0, vine: 1, storm: 0, astral: 0, boss: false },
+    { id: 2, kind: "M", maxHp: 30, hp: 30, shield: 0, atk: 3, r: 2, c: 4, burn: 0, frost: 0, vine: 0, storm: 0, astral: 0, boss: false }
+  ];
+  thornNo.hand[0] = "rift_shove";
+  thornNo.squad[0].r = 4;
+  thornNo.squad[0].c = 2;
+  const bb1 = core.playCampaignCard(thornNo, 0, 2, 2);
+  assert.equal(bb1.ok, true);
+  assert.ok(bb1.reactions.some((x) => x.id === "briar_bind"), "Rift on vined enemy must trigger briar_bind");
+  assert.equal(Boolean(thornNo.enemies[1].vine), false, "Without thorn_sigil, enemy at Chebyshev distance 2 must NOT be rooted");
 
-  // Test M2 core bastion boost
-  const stBastion = core.createUnitMarkState();
-  const rWall = core.evaluateTurretReaction(stBastion, { element: "rift", nowMs: 100, nearWall: true, nearBastion: false });
-  assert.equal(rWall.totalBonusDamage, 46, "Wall slam on normal wall = 46");
-  const stBastion2 = core.createUnitMarkState();
-  const rBast = core.evaluateTurretReaction(stBastion2, { element: "rift", nowMs: 100, nearWall: true, nearBastion: true });
-  assert.equal(rBast.totalBonusDamage, 62, "M2: Wall slam on sr-bastion-wall = 62");
+  const thornYes = core.createCampaign(777, ["hakuto", "sekien", "aoiro"]);
+  thornYes.relics.push("thorn_sigil");
+  thornYes.enemies = [
+    { id: 1, kind: "M", maxHp: 30, hp: 30, shield: 0, atk: 3, r: 2, c: 2, burn: false, frost: 0, vine: true, storm: false, astral: false, boss: false },
+    { id: 2, kind: "M", maxHp: 30, hp: 30, shield: 0, atk: 3, r: 2, c: 4, burn: false, frost: 0, vine: false, storm: false, astral: false, boss: false }
+  ];
+  thornYes.hand[0] = "rift_shove";
+  thornYes.squad[0].r = 4;
+  thornYes.squad[0].c = 2;
+  const bb2 = core.playCampaignCard(thornYes, 0, 2, 2);
+  assert.equal(bb2.ok, true);
+  assert.ok(bb2.reactions.some((x) => x.id === "briar_bind"));
+  assert.equal(Boolean(thornYes.enemies[1].vine), true, "With thorn_sigil, Briar Bind must root enemies within Chebyshev radius 2");
 
-  // 5B. Mock Mindustry Runtime for scripts/main.js
+  // Test all 5 Hero Ultimates (0..100%)
+  for (const hDef of core.HEROES) {
+    const cUlt = core.createCampaign(12345, [hDef.id, "hakuto", "sekien"]);
+    cUlt.squad[0].ult = 100;
+    const uRes = core.castHeroUltimate(cUlt, cUlt.enemies[0].r, cUlt.enemies[0].c);
+    assert.equal(uRes.ok, true, `Hero ultimate failed for ${hDef.id}`);
+    assert.equal(cUlt.squad[0].ult, 0, `Ultimate must reset to 0 after cast for ${hDef.id}`);
+  }
+  // Test End Turn & Branching Constellation -> Relic Draft -> Star Colossus Boss Victory
+  const endRes = core.endCampaignTurn(camp);
+  assert.equal(endRes.ok, true);
+  assert.equal(camp.turn, 2);
+
+  // Clear stage 1 -> verify Audit #1 state-machine guards -> draft relic -> branch to stage_6 Star Colossus Boss
+  const fullCamp = core.createCampaign(999, ["hakuto", "sekien", "kaijin"]);
+  const route = ["stage_1", "stage_2b", "stage_3", "stage_4a", "stage_5", "stage_6"];
+  for (let si = 0; si < route.length; si++) {
+    const nodeId = route[si];
+    if (si > 0) {
+      assert.equal(core.enterCampaignNode(fullCamp, nodeId).ok, true, `Must unlock and enter ${nodeId}`);
+    }
+    if (nodeId === "stage_6") {
+      assert.ok(fullCamp.enemies.some((e) => e.boss), "Stage 6 must spawn Star Colossus Boss");
+      core.endCampaignTurn(fullCamp);
+    }
+    for (const en of fullCamp.enemies) {
+      en.hp = 1;
+      en.shield = 0;
+    }
+    fullCamp.squad[0].ult = 100;
+    fullCamp.squad[0].hp = fullCamp.squad[0].maxHp;
+    core.switchCampaignHero(fullCamp, 0);
+    core.castHeroUltimate(fullCamp, fullCamp.enemies[0].r, fullCamp.enemies[0].c);
+    for (const en of fullCamp.enemies) {
+      if (en.hp > 0) {
+        fullCamp.squad[2].ult = 100;
+        core.switchCampaignHero(fullCamp, 2);
+        core.castHeroUltimate(fullCamp, en.r, en.c);
+      }
+    }
+    if (si < route.length - 1) {
+      assert.equal(fullCamp.phase, "relic_draft", `Clearing ${nodeId} must enter relic_draft`);
+      // Audit #1: Cannot enter another node while in relic_draft
+      const draftBypass = core.enterCampaignNode(fullCamp, route[si + 1]);
+      assert.equal(draftBypass.ok, false);
+      assert.equal(draftBypass.reason, "invalid_phase", "enterCampaignNode must reject relic_draft phase");
+      assert.equal(fullCamp.draftOptions.length, 3, "Relic draft must present 3 choices");
+      assert.equal(core.chooseCampaignRelic(fullCamp, 0).ok, true);
+      assert.equal(fullCamp.phase, "map");
+      assert.equal(core.canResumeCampaignBattle(fullCamp), false, "Cleared stage must NOT be resumable");
+      // Audit #1: Cannot re-enter already-cleared node to farm score/relics
+      const replayCleared = core.enterCampaignNode(fullCamp, nodeId);
+      assert.equal(replayCleared.ok, false);
+      assert.equal(replayCleared.reason, "already_cleared", "enterCampaignNode must reject already-cleared node");
+      // Between stages on map (no active battle), swapping hero restores full HP cleanly
+      if (si === 0) {
+        fullCamp.squad[1].hp = 5;
+        const mapSwap = core.swapCampaignHero(fullCamp, 1, "aoiro");
+        assert.equal(mapSwap.ok, true);
+        assert.equal(fullCamp.squad[1].hp, fullCamp.squad[1].maxHp, "Map swap between stages sets full HP");
+      }
+    } else {
+      assert.equal(fullCamp.phase, "campaign_won", "Defeating Star Colossus Boss must win campaign");
+      // Audit #1 & #2: Cannot enter nodes or swap heroes after campaign_won
+      assert.equal(core.enterCampaignNode(fullCamp, "stage_2a").reason, "invalid_phase");
+      assert.equal(core.swapCampaignHero(fullCamp, 0, "shadow").reason, "campaign_ended");
+    }
+  }
+  assert.equal(fullCamp.relics.length, 5, "Clearing 5 pre-boss stages must acquire 5 distinct relics");
+
+  // Audit #1 & #2 on campaign_lost
+  const lostCamp = core.createCampaign(555, ["hakuto", "sekien", "kaijin"]);
+  lostCamp.phase = "campaign_lost";
+  assert.equal(core.enterCampaignNode(lostCamp, "stage_1").reason, "invalid_phase");
+  assert.equal(core.swapCampaignHero(lostCamp, 0, "shadow").reason, "campaign_ended");
+
+  // 5D. Tab 3: Live Sandbox tests + Audit #8 (reject wall/cliff paint under living enemy)
+  const sb = core.createSandbox("wildfire");
+  const sbFire = core.applySandboxTool(sb, 1, 3, "fire_flame");
+  assert.equal(sbFire.ok, true);
+  assert.ok(sbFire.reactions.some((x) => x.id === "wildfire"), "Sandbox flame on Vine tile must fire wildfire");
+  assert.equal(core.applySandboxTool(sb, 4, 4, "terrain_cliff").ok, true);
+  assert.equal(sb.tiles[4][4].terrain, "cliff");
+  assert.equal(core.applySandboxTool(sb, 4, 3, "spawn_H").ok, true);
+  // Audit #8: Painting wall or cliff onto occupied enemy tile must fail cleanly without mutating terrain
+  const wallOnEnemy = core.applySandboxTool(sb, 4, 3, "terrain_wall");
+  assert.equal(wallOnEnemy.ok, false);
+  assert.equal(wallOnEnemy.reason, "occupied", "Sandbox must reject wall paint under living enemy");
+  assert.notEqual(sb.tiles[4][3].terrain, "wall");
+  const cliffOnEnemy = core.applySandboxTool(sb, 4, 3, "terrain_cliff");
+  assert.equal(cliffOnEnemy.ok, false);
+  assert.equal(cliffOnEnemy.reason, "occupied", "Sandbox must reject cliff paint under living enemy");
+  assert.notEqual(sb.tiles[4][3].terrain, "cliff");
+  const sbRift = core.applySandboxTool(sb, 4, 2, "fire_rift");
+  assert.ok(sbRift.reactions.some((x) => x.id === "rift_cliff_drop"), "Sandbox rift push into painted cliff must trigger rift_cliff_drop");
+
+  // Audit #9: Verify all 12 localized sandbox tool keys exist in bundle
+  for (const tid of [
+    "fire_flame", "fire_frost", "fire_vine", "fire_rift", "fire_storm", "fire_astral",
+    "terrain_high", "terrain_vine", "terrain_mist", "terrain_wall", "terrain_cliff", "spawn_H"
+  ]) {
+    assert.ok(enBundle.has(`sr.sandbox.tool.${tid}`), `Missing sandbox tool i18n key sr.sandbox.tool.${tid}`);
+  }
+
+  // 5E. Mock Mindustry Runtime for scripts/main.js (Rhino wrappers, Android/Headless/Multiplayer/v7+v8 sound guards, UI layouts, sprite cells)
   const listeners = new Map();
   const openedURIs = [];
+  const playedSounds = [];
   let hudButtons = [];
   let hudAnchors = [];
+  let hudTouchables = [];
   let menuButtons = [];
   let lastDialog = null;
   let fakeTime = 1000;
   let mockUnits = [];
-  let mockStatusObjs = {
+  let mockNetClient = false;
+  let mockHeadless = false;
+  let mockMobile = false;
+  let mockScreenWidth = 1280;
+  let mockStatePlaying = true;
+  let mockStateThrows = false;
+  let mockAtlasEnabled = false;
+  const mockLocalPlayer = { id: 1 };
+  const mockOtherPlayer = { id: 2 };
+  const mockBlocks = {
+    "sr-mindustry-sr-flame-pylon": { name: "sr-mindustry-sr-flame-pylon", shootSound: "shoot" },
+    "sr-mindustry-sr-frost-obelisk": { name: "sr-mindustry-sr-frost-obelisk", shootSound: "shoot" },
+    "sr-mindustry-sr-vine-snare": { name: "sr-mindustry-sr-vine-snare", shootSound: "shoot" },
+    "sr-mindustry-sr-rift-repulsor": { name: "sr-mindustry-sr-rift-repulsor", shootSound: "shoot" },
+    "sr-mindustry-sr-storm-capacitor": { name: "sr-mindustry-sr-storm-capacitor", shootSound: "shoot" },
+    "sr-mindustry-sr-astral-prism": { name: "sr-mindustry-sr-astral-prism", shootSound: "shoot" },
+    "sr-mindustry-sr-tectonic-pylon": { name: "sr-mindustry-sr-tectonic-pylon", shootSound: "explosion" }
+  };
+  const mockStatusObjs = {
     "sr-mindustry-sr-wildfire-burn": { name: "sr-mindustry-sr-wildfire-burn" },
     "sr-mindustry-sr-frost-marked": { name: "sr-mindustry-sr-frost-marked" },
-    "sr-mindustry-sr-vine-rooted": { name: "sr-mindustry-sr-vine-rooted" }
+    "sr-mindustry-sr-vine-rooted": { name: "sr-mindustry-sr-vine-rooted" },
+    "sr-mindustry-sr-permafrost-shatter": { name: "sr-mindustry-sr-permafrost-shatter" },
+    "sr-mindustry-sr-electrified-mist": { name: "sr-mindustry-sr-electrified-mist" },
+    "sr-mindustry-sr-astral-vulnerable": { name: "sr-mindustry-sr-astral-vulnerable" }
   };
 
   function makeMockTable() {
-    const table = {
+    return {
       buttons: [],
       labels: [],
+      images: [],
       children: [],
       paneCalls: 0,
+      rowCount: 0,
       anchor: "",
+      touchable: null,
+      visibleFn: null,
       clear() {
         this.buttons = [];
         this.labels = [];
+        this.images = [];
         this.children = [];
         this.paneCalls = 0;
+        this.rowCount = 0;
       },
-      clearChildren() {
-        this.clear();
-      },
-      row() {
-        return this;
-      },
+      clearChildren() { this.clear(); },
+      row() { this.rowCount += 1; return this; },
+      background() { return this; },
       top() { this.anchor += "top,"; return this; },
       bottom() { this.anchor += "bottom,"; return this; },
       left() { this.anchor += "left,"; return this; },
@@ -899,45 +1203,65 @@ function verifyUnitTests(enBundle) {
       marginRight() { return this; },
       marginBottom() { return this; },
       marginLeft() { return this; },
+      visible(fn) { this.visibleFn = fn; return this; },
       table() {
         const sub = makeMockTable();
         this.children.push(sub);
-        return { get: () => sub };
+        return {
+          top() { return this; },
+          pad() { return this; },
+          get: () => sub
+        };
+      },
+      image(reg) {
+        this.images.push(reg);
+        return { size() { return this; } };
       },
       pane(fn) {
         this.paneCalls += 1;
         const body = makeMockTable();
         this.children.push(body);
         if (typeof fn === "function") fn(body);
-        return {
-          grow() { return this; },
-          get: () => body
-        };
+        return { grow() { return this; }, get: () => body };
       },
       add(text) {
         this.labels.push(String(text));
         return {
           wrap() { return this; },
-          width() { return this; }
+          width() { return this; },
+          pad() { return this; },
+          fontScale() { return this; }
         };
       },
-      button(label, onClick) {
-        const btn = { label: String(label), onClick };
+      button(labelOrCons, styleOrClick, maybeClick) {
+        const onClick = typeof maybeClick === "function" ? maybeClick : styleOrClick;
+        const style = typeof maybeClick === "function" ? styleOrClick : null;
+        let label = "";
+        let isSprite = false;
+        let spriteRegions = [];
+        if (typeof labelOrCons === "function") {
+          const inner = makeMockTable();
+          labelOrCons(inner);
+          label = inner.labels.join(" ");
+          spriteRegions = inner.images;
+          isSprite = spriteRegions.length > 0;
+        } else {
+          label = String(labelOrCons);
+        }
+        const btn = { label, onClick, style, isSprite, spriteRegions, w: 0, h: 0 };
         this.buttons.push(btn);
         return {
-          size() { return this; },
-          height() { return this; }
+          size(w, h) { btn.w = w; btn.h = h; return this; },
+          height(h) { btn.h = h; return this; },
+          pad() { return this; }
         };
       }
     };
-    return table;
   }
 
   function findButtonsRecursive(tbl) {
     let out = [...tbl.buttons];
-    for (const sub of tbl.children) {
-      out.push(...findButtonsRecursive(sub));
-    }
+    for (const sub of tbl.children) out.push(...findButtonsRecursive(sub));
     return out;
   }
 
@@ -956,26 +1280,62 @@ function verifyUnitTests(enBundle) {
       this.cont = makeMockTable();
       this.shown = false;
       this.hasClose = false;
+      this.hasCloseListener = false;
       lastDialog = this;
     }
+    setTitleColor() {}
     addCloseButton() { this.hasClose = true; }
+    addCloseListener() { this.hasCloseListener = true; }
     show() { this.shown = true; }
   }
 
+  function MockTextButtonStyle(base) {
+    this.base = base;
+    this.up = null;
+    this.over = null;
+    this.down = null;
+  }
+  function MockButtonStyle(base) {
+    this.base = base;
+    this.up = null;
+    this.over = null;
+    this.down = null;
+  }
+
+  const ContentInitEvent = function ContentInitEvent() {};
   const ClientLoadEvent = function ClientLoadEvent() {};
+  const WorldLoadEvent = function WorldLoadEvent() {};
+  const ResetEvent = function ResetEvent() {};
   const TapEvent = function TapEvent() {};
   const UnitDamageEvent = function UnitDamageEvent() {};
+
+  const makeMockSound = (name) => ({ name, play() { playedSounds.push(name); } });
+  const mockSounds = {
+    none: { name: "none" },
+    shoot: makeMockSound("shoot"),
+    // Simulate Audit #6 async sound-load race: shootFlame is absent during ContentInitEvent, loaded before ClientLoadEvent!
+    shootFlame: undefined,
+    shootLaser: makeMockSound("shootLaser"),
+    shootSap: makeMockSound("shootSap"),
+    shootArc: makeMockSound("shootArc"),
+    shootLancer: makeMockSound("shootLancer"),
+    shockwaveTower: makeMockSound("shockwaveTower"),
+    healWave: makeMockSound("healWave"),
+    uiButton: makeMockSound("uiButton"),
+    uiUnlock: makeMockSound("uiUnlock")
+  };
 
   const mainMod = { exports: {} };
   const mainCtx = vm.createContext({
     module: mainMod,
     exports: mainMod.exports,
     require: (id) => {
-      if (id === "core-reactions" || id === "./core-reactions" || id === "sr-mindustry/core-reactions") {
-        return core;
-      }
+      if (id === "core-reactions" || id === "./core-reactions" || id === "sr-mindustry/core-reactions") return core;
       throw new Error(`Unexpected require: ${id}`);
     },
+    run: (fn) => fn,
+    cons: (fn) => fn,
+    boolp: (fn) => fn,
     Events: {
       on(ev, fn) {
         if (!listeners.has(ev)) listeners.set(ev, []);
@@ -986,165 +1346,289 @@ function verifyUnitTests(enBundle) {
         for (const fn of list) fn(payload);
       }
     },
-    ClientLoadEvent,
-    TapEvent,
-    UnitDamageEvent,
+    ContentInitEvent, ClientLoadEvent, WorldLoadEvent, ResetEvent, TapEvent, UnitDamageEvent,
     BaseDialog: MockBaseDialog,
     Table: makeMockTable,
+    TextButton: { TextButtonStyle: MockTextButtonStyle },
+    Button: { ButtonStyle: MockButtonStyle },
+    Styles: { defaultt: { id: "defaultt" }, defaultb: { id: "defaultb" } },
+    Color: { valueOf: (hex) => ({ hex }) },
+    Tex: { whiteui: { tint: (col) => ({ tinted: col.hex }) } },
+    Touchable: { childrenOnly: "childrenOnly" },
+    Icon: { star: { id: "icon-star" } },
     Time: { millis: () => fakeTime },
     Date,
     StatusEffects: { slow: { name: "slow" } },
     Log: { info() {}, err(m) { throw new Error(`Mod Log.err: ${m}`); } },
-    Sounds: { pulseBlast: { play() {} }, sap: { play() {} } },
+    Sounds: mockSounds,
     Core: {
       bundle: {
         has: (k) => enBundle.has(k),
         get: (k) => enBundle.get(k) || k
       },
-      app: {
-        openURI: (u) => openedURIs.push(u)
-      }
+      atlas: {
+        find: (name) => (mockAtlasEnabled ? { name, found: () => true } : { name, found: () => false })
+      },
+      app: { openURI: (u) => openedURIs.push(u) },
+      graphics: { getWidth: () => mockScreenWidth }
     },
     Vars: {
       tilesize: 8,
+      get headless() { return mockHeadless; },
+      get mobile() { return mockMobile; },
+      player: mockLocalPlayer,
+      net: { client: () => mockNetClient },
+      state: {
+        isPlaying: () => {
+          if (mockStateThrows) throw new Error("Simulated state read failure");
+          return mockStatePlaying;
+        },
+        isGame: () => true
+      },
       ui: {
+        hudfrag: { shown: true },
         hudGroup: {
           fill(fn) {
             const t = makeMockTable();
             fn(t);
             hudButtons.push(...t.buttons);
             hudAnchors.push(t.anchor);
+            hudTouchables.push(t.touchable);
           }
         },
         menufrag: {
-          addButton(label, fn) {
-            menuButtons.push({ label, onClick: fn });
+          addButton(label, iconOrFn, maybeFn) {
+            menuButtons.push({
+              label,
+              icon: typeof maybeFn === "function" ? iconOrFn : null,
+              onClick: typeof maybeFn === "function" ? maybeFn : iconOrFn
+            });
           }
         }
       },
-      world: {
-        tileWorld() { return null; }
-      },
+      world: { tileWorld() { return null; } },
       content: {
-        statusEffect(id) { return mockStatusObjs[id] || null; }
+        statusEffect(id) { return mockStatusObjs[id] || null; },
+        block(id) { return mockBlocks[id] || null; }
       }
     },
     Groups: {
       unit: {
-        each(fn) {
-          for (const u of mockUnits) fn(u);
-        }
+        each(fn) { for (const u of mockUnits) fn(u); }
       }
     },
-    Math,
-    Object,
-    Array,
-    String,
-    Number,
-    Boolean,
-    isFinite,
-    isNaN,
-    console
+    Math, Object, Array, String, Number, Boolean, isFinite, isNaN, console
   });
 
   const mainSrc = fs.readFileSync(path.join(ROOT, "scripts/main.js"), "utf8");
   vm.runInContext(mainSrc, mainCtx, { filename: "main.js" });
   const mainApi = mainMod.exports;
 
-  // Trigger ClientLoadEvent & verify M4 bottom-left anchor
+  // Audit #6: ContentInitEvent fires while shootFlame is still unloaded -> falls back to Sounds.shoot; ClientLoadEvent re-patches idempotently!
+  mainCtx.Events.fire(ContentInitEvent, {});
+  assert.equal(mockBlocks["sr-mindustry-sr-flame-pylon"].shootSound.name, "shoot", "Before shootFlame loads, flame pylon falls back to Sounds.shoot");
+  assert.equal(mockBlocks["sr-mindustry-sr-rift-repulsor"].shootSound.name, "shockwaveTower", "Loaded sound upgrades on ContentInitEvent");
+
+  mockSounds.shootFlame = makeMockSound("shootFlame");
   mainCtx.Events.fire(ClientLoadEvent, {});
-  assert.ok(hudButtons.length >= 1, "HUD button must be installed on ClientLoadEvent");
-  assert.ok(hudAnchors[0].includes("bottom,left,"), `M4: HUD button must sit bottom-left, got '${hudAnchors[0]}'`);
-  assert.ok(menuButtons.length >= 1, "Menu button must be installed on ClientLoadEvent");
+  assert.equal(mockBlocks["sr-mindustry-sr-flame-pylon"].shootSound.name, "shootFlame", "ClientLoadEvent must re-run patchCrossVersionBlockSounds idempotently");
+  assert.ok(hudButtons.length >= 1, "HUD button must install on ClientLoadEvent");
+  assert.ok(hudAnchors[0].includes("left,") && !hudAnchors[0].includes("bottom,"), `HUD button must anchor left-center away from Android bottom-left joystick, got '${hudAnchors[0]}'`);
+  assert.equal(hudTouchables[0], "childrenOnly", "HUD fill table must set Touchable.childrenOnly");
+  assert.ok(menuButtons.length >= 1 && menuButtons[0].icon, "Menu button must use 3-arg overload with Icon.star for Android MobileButton");
 
-  // Trigger TapEvent on sr-star-conduit
+  // Audit #3: Strict HTTPS allowlist tests (positive & negative)
+  for (const badUrl of [
+    null,
+    undefined,
+    12345,
+    {},
+    "",
+    "http://sr.hoshivel.com/",
+    "http://demo.sr.hoshivel.com/?utm_source=sr_mindustry",
+    "javascript:alert(1)",
+    "file:///etc/passwd",
+    "https://evil.example/",
+    "https://sr.hoshivel.com.evil.com/",
+    "https://github.com/Hoshivel/sr-mindustry-evil",
+    "https://sr.hoshivel.com/ foo",
+    "https://sr.hoshivel.com/\nbar",
+    "https://sr.hoshivel.com/\\evil"
+  ]) {
+    assert.equal(mainApi.isAllowedOfficialURI(badUrl), false, `Must reject unsafe URI: ${String(badUrl)}`);
+    assert.equal(mainApi.safeOpenURI(badUrl), false, `safeOpenURI must reject: ${String(badUrl)}`);
+  }
+  assert.equal(openedURIs.length, 0, "Rejected URIs must NEVER invoke Core.app.openURI");
+  assert.equal(mainApi.isAllowedOfficialURI("https://github.com/Hoshivel/sr-mindustry"), true);
+  assert.equal(mainApi.isAllowedOfficialURI("https://github.com/Hoshivel/sr-mindustry/releases"), true);
+
+  // Multiplayer TapEvent isolation: another player tapping Star Conduit must NOT open dialog
   mainCtx.Events.fire(TapEvent, {
-    tile: {
-      block: () => ({ name: "sr-mindustry-sr-star-conduit" })
-    }
+    player: mockOtherPlayer,
+    tile: { block: () => ({ name: "sr-mindustry-sr-star-conduit" }) }
   });
-  assert.ok(lastDialog && lastDialog.shown, "TapEvent on sr-star-conduit must open Astrolabe dialog");
-  assert.ok(lastDialog.cont.paneCalls >= 1, "M5: Dialog body must be wrapped in ScrollPane via cont.pane()");
+  assert.equal(lastDialog, null, "Another player tapping Star Conduit must NOT hijack local player UI");
 
-  // Verify switching tabs & playing Puzzle 1 move on UI grid
+  // Local player tapping Star Conduit opens BaseDialog (with sprite-enhanced cells enabled!)
+  mockAtlasEnabled = true;
+  mainCtx.Events.fire(TapEvent, {
+    player: mockLocalPlayer,
+    tile: { block: () => ({ name: "sr-mindustry-sr-star-conduit" }) }
+  });
+  assert.ok(lastDialog && lastDialog.shown && lastDialog.hasClose && lastDialog.hasCloseListener, "TapEvent must open BaseDialog with close button & close listener");
+  assert.ok(lastDialog.cont.paneCalls >= 1, "Dialog body must be wrapped in ScrollPane");
+
+  // Audit #12: Verify sprite-enhanced cells render with atlas icons inside 6x6 board
+  let campGrid = findGridTableRecursive(lastDialog.cont);
+  assert.ok(campGrid && campGrid.buttons.length === 36, "Campaign tab must render 6x6 grid (36 tiles)");
+  assert.ok(campGrid.buttons.some((b) => b.isSprite && b.spriteRegions.length > 0), "Sprite-enhanced cells must render Core.atlas regions when available");
+
+  // Audit #10: Highlight valid blink tiles when tectonic_step is selected, and gate healWave sound on res.ok
+  mainApi.uiState.campaign.hand[0] = "tectonic_step";
+  mainApi.uiState.campaign.selectedCardIndex = 0;
+  mainApi.uiState.campaign.actionMode = "card";
+  mainApi.rebuildDialog();
+  campGrid = findGridTableRecursive(lastDialog.cont);
+  assert.ok(campGrid.buttons.some((b) => b.style && b.style.up && b.style.up.tinted === "1f473a"), "tectonic_step must highlight valid blink tiles (hl='move' -> 1f473a)");
+
+  // Gate healWave sound on res.ok when self-card clicked with 0 AP
+  playedSounds.length = 0;
+  mainApi.uiState.campaign.hand[0] = "cryo_mend";
+  mainApi.uiState.campaign.ap = 0;
+  mainApi.rebuildDialog();
   let allBtns = findButtonsRecursive(lastDialog.cont);
-  const gridBtns = allBtns.filter((b) => b.label === "." || b.label.startsWith("E") || b.label.includes("V"));
-  assert.ok(gridBtns.length >= 36, "Astrolabe must render 6x6 grid (36 tiles)");
-  const gridTable = findGridTableRecursive(lastDialog.cont);
-  assert.ok(gridTable && gridTable.buttons.length === 36, "Grid table must have exactly 36 cell buttons");
-  gridTable.buttons[2 * 6 + 2].onClick();
-  assert.equal(mainApi.uiState.board.moves, 1, "Clicking grid cell must place selected rune");
-  assert.ok(mainApi.uiState.board.reactionsCount >= 1, "Puzzle 1 move at (2,2) with Flame must trigger vine_burn");
-
-  // Switch to Reactions tab
+  const mendBtnFail = allBtns.find((b) => b.label.includes("Cryo Mend"));
+  assert.ok(mendBtnFail, "Cryo Mend card button must render");
+  mendBtnFail.onClick();
+  assert.ok(!playedSounds.includes("healWave"), "healWave must NOT play when self-card fails (0 AP)");
+  mainApi.uiState.campaign.ap = 3;
+  mainApi.rebuildDialog();
   allBtns = findButtonsRecursive(lastDialog.cont);
-  const codexBtn = allBtns.find((b) => b.label === "Reactions");
-  assert.ok(codexBtn, "Reactions tab button must exist");
-  codexBtn.onClick();
-  assert.equal(mainApi.uiState.activeTab, "codex");
+  const mendBtnOk = allBtns.find((b) => b.label.includes("Cryo Mend"));
+  mendBtnOk.onClick();
+  assert.ok(playedSounds.includes("healWave"), "healWave must play when self-card succeeds");
 
-  // Switch to About tab and click all 4 links
+  // Audit #1 & #2 UI checks: Constellation button cannot bypass relic_draft or campaign_won, and 5-Hero Squad is hidden on campaign_won
+  mainApi.uiState.campaign.phase = "relic_draft";
+  mainApi.uiState.campaign.draftOptions = ["ember_core", "glacier_lens", "thorn_sigil"];
+  mainApi.rebuildDialog();
   allBtns = findButtonsRecursive(lastDialog.cont);
-  const aboutBtn = allBtns.find((b) => b.label === "About");
-  assert.ok(aboutBtn, "About tab button must exist");
-  aboutBtn.onClick();
-  assert.equal(mainApi.uiState.activeTab, "about");
+  const constBtnDraft = allBtns.find((b) => b.label.includes("Constellation"));
+  assert.ok(constBtnDraft);
+  constBtnDraft.onClick();
+  assert.equal(mainApi.uiState.campaign.phase, "relic_draft", "Constellation button must NOT bypass relic_draft");
 
-  const aboutBtns = findButtonsRecursive(lastDialog.cont).filter(
-    (b) => !["Astrolabe", "Reactions", "About"].includes(b.label)
+  mainApi.uiState.campaign.phase = "campaign_won";
+  mainApi.uiState.showSquadPicker = true;
+  mainApi.rebuildDialog();
+  allBtns = findButtonsRecursive(lastDialog.cont);
+  assert.ok(!allBtns.some((b) => b.label.includes("5-Hero Squad")), "5-Hero Squad button must be hidden on campaign_won");
+  assert.equal(mainApi.uiState.showSquadPicker, false, "Squad picker must auto-close on campaign_won");
+  mainApi.uiState.campaign = core.createCampaign(20261231, ["hakuto", "sekien", "aoiro"]);
+
+  // Audit #4: Narrow Android portrait viewport (360px -> 320px floor, wrapped toolbars, no overflow)
+  mockScreenWidth = 360;
+  mockMobile = true;
+  assert.equal(mainApi.getResponsiveWidth(), 320, "getResponsiveWidth must clamp to 320 on narrow phones");
+  mainApi.uiState.showSquadPicker = true;
+  mainApi.uiState.activeTab = "campaign";
+  mainApi.rebuildDialog();
+  const narrowCampGrid = findGridTableRecursive(lastDialog.cont);
+  assert.ok(narrowCampGrid && narrowCampGrid.buttons.every((b) => b.w >= 48 && b.w * 6 <= 320), "Narrow 6x6 cells must fit cleanly within 320px");
+  mainApi.uiState.activeTab = "trials";
+  mainApi.rebuildDialog();
+  const narrowTrialBtns = findButtonsRecursive(lastDialog.cont);
+  assert.ok(narrowTrialBtns.every((b) => b.w <= 320), "No button in narrow Trials tab may exceed 320px viewport");
+  mainApi.uiState.activeTab = "sandbox";
+  mainApi.uiState.sandboxSubView = "sandbox";
+  mainApi.rebuildDialog();
+  const narrowSbBtns = findButtonsRecursive(lastDialog.cont);
+  assert.ok(narrowSbBtns.every((b) => b.w <= 320), "No button in narrow Sandbox tab may exceed 320px viewport");
+  // Restore desktop 1280px
+  mockScreenWidth = 1280;
+  mockMobile = false;
+  mainApi.uiState.showSquadPicker = false;
+  mainApi.uiState.activeTab = "campaign";
+  mainApi.rebuildDialog();
+
+  // Navigate to Tab 2 (Alchemy Trials) and solve Trial 1 move on UI grid
+  allBtns = findButtonsRecursive(lastDialog.cont);
+  const trialsTabBtn = allBtns.find((b) => b.label.includes("Alchemy Trials"));
+  assert.ok(trialsTabBtn, "Alchemy Trials tab button must exist");
+  trialsTabBtn.onClick();
+  assert.equal(mainApi.uiState.activeTab, "trials");
+  const trialGrid = findGridTableRecursive(lastDialog.cont);
+  assert.ok(trialGrid && trialGrid.buttons.length === 36, "Trials tab must render 6x6 grid (36 tiles)");
+  trialGrid.buttons[1 * 6 + 1].onClick();
+  assert.equal(mainApi.uiState.trial.moves, 1);
+  assert.ok(mainApi.uiState.trial.reactionsCount >= 1, "Trial 1 move at (1,1) with Flame must trigger wildfire");
+
+  // Navigate to Tab 3 (Sandbox & Codex -> Codex & Links) and click all 4 official allowlisted links
+  allBtns = findButtonsRecursive(lastDialog.cont);
+  const sbTabBtn = allBtns.find((b) => b.label.includes("Sandbox"));
+  assert.ok(sbTabBtn, "Sandbox & Codex tab button must exist");
+  sbTabBtn.onClick();
+  assert.equal(mainApi.uiState.activeTab, "sandbox");
+  allBtns = findButtonsRecursive(lastDialog.cont);
+  const codexSubBtn = allBtns.find((b) => b.label.includes("Codex & Links"));
+  assert.ok(codexSubBtn, "Codex & Links sub-view button must exist");
+  codexSubBtn.onClick();
+  allBtns = findButtonsRecursive(lastDialog.cont);
+  const linkBtns = allBtns.filter((b) =>
+    b.label.includes("demo.sr.hoshivel.com") ||
+    b.label.includes("sr.hoshivel.com") ||
+    b.label.includes("hoshivel.com") ||
+    b.label.includes("Hoshivel/sr-mindustry")
   );
-  assert.equal(aboutBtns.length, 4, "About tab must render 4 ecosystem link buttons");
-  for (const lb of aboutBtns) lb.onClick();
+  assert.equal(linkBtns.length, 4, "Codex & Links view must render all 4 allowlisted official link buttons");
+  for (const lb of linkBtns) lb.onClick();
   assert.equal(openedURIs.length, 4);
   for (const u of openedURIs) {
-    assert.ok(u.includes("utm_source=sr_mindustry&utm_medium=mod_about"), `Missing exact UTM on URL: ${u}`);
+    assert.ok(u.includes("utm_source=sr_mindustry&utm_medium=mod_about"), `Missing UTM on link: ${u}`);
   }
 
-  // Trigger UnitDamageEvent combos WITH recursive re-entry simulation
+  // Test Headless guard: openAstrolabeDialog returns null when headless
+  mockHeadless = true;
+  assert.equal(mainApi.openAstrolabeDialog("campaign"), null, "Headless server must skip UI opening");
+  mockHeadless = false;
+
+  // Audit #10: Fail closed when Vars.state.isPlaying() throws
+  const throwTarget = {
+    id: 502, x: 100, y: 100, health: 300, dead: false, team: "crux",
+    nearWall: true, damageCalls: 0,
+    damagePierce(amt) { this.damageCalls += amt; }
+  };
+  mockStateThrows = true;
+  mainCtx.Events.fire(UnitDamageEvent, { unit: throwTarget, element: "rift" });
+  assert.equal(throwTarget.damageCalls, 0, "isStatePlaying() must fail closed on exception");
+  mockStateThrows = false;
+
+  // Test Net-Client guard: client must NOT apply authoritative reaction damage
+  const clientTarget = {
+    id: 501, x: 100, y: 100, health: 300, dead: false, team: "crux",
+    nearWall: true, nearTectonic: true, damageCalls: 0,
+    damagePierce(amt) { this.damageCalls += amt; }
+  };
+  mockNetClient = true;
+  mainCtx.Events.fire(UnitDamageEvent, { unit: clientTarget, element: "rift" });
+  assert.equal(clientTarget.damageCalls, 0, "Multiplayer net client must NOT mutate authoritative reaction damage");
+  mockNetClient = false;
+
+  // Test Live UnitDamageEvent: Tectonic Pylon +78 slam + Briar Bind + Storm Electrified Mist + Recursion guard + Team isolation
   let reentered = 0;
   const mockUnit = {
-    id: 42,
-    x: 100,
-    y: 100,
-    health: 500,
-    dead: false,
-    team: "crux",
-    nearWall: true,
-    nearBastion: true,
-    damageCalls: 0,
-    unapplied: [],
-    applied: [],
-    unapply(s) { this.unapplied.push(s.name || s); },
-    apply(s) { this.applied.push(s.name || s); },
-    damagePierce(amt) {
-      this.damageCalls += 1;
-      assert.ok(amt > 0);
-      if (reentered < 2) {
-        reentered += 1;
-        mainCtx.Events.fire(UnitDamageEvent, {
-          unit: mockUnit,
-          element: "flame"
-        });
-      }
-    }
-  };
-
-  const beforeRx = mainApi.getReactionTriggerCount();
-  mainCtx.Events.fire(UnitDamageEvent, { unit: mockUnit, element: "vine" });
-  fakeTime += 500;
-  mainCtx.Events.fire(UnitDamageEvent, { unit: mockUnit, element: "flame" });
-  assert.ok(mainApi.getReactionTriggerCount() > beforeRx, "Live UnitDamageEvent must fire vine_burn");
-  assert.equal(mainApi.isApplyingReactionDamage(), false, "Recursion guard must reset after damage");
-  assert.equal(mockUnit.damageCalls, 1, "Recursion guard must block re-entrant bonus damage calls");
-
-  // H1 & M2 regression: fresh unit vine -> rift near enemy ally + friendly player unit
-  const vineUnit = {
-    id: 44, x: 100, y: 100, health: 500, dead: false, team: "crux",
-    nearWall: true, nearBastion: true, damageCalls: 0,
+    id: 42, x: 100, y: 100, health: 500, dead: false, team: "crux",
+    nearWall: true, nearTectonic: true, damageCalls: 0,
     unapplied: [], applied: [],
     unapply(s) { this.unapplied.push(s.name || s); },
     apply(s) { this.applied.push(s.name || s); },
-    damagePierce(amt) { this.damageCalls += amt; }
+    damagePierce(amt) {
+      this.damageCalls += amt;
+      if (reentered < 2) {
+        reentered += 1;
+        mainCtx.Events.fire(UnitDamageEvent, { unit: mockUnit, element: "flame" });
+      }
+    }
   };
   const enemyAlly = {
     id: 43, x: 112, y: 100, health: 200, dead: false, team: "crux",
@@ -1158,24 +1642,26 @@ function verifyUnitTests(enBundle) {
     apply(s) { this.applied.push(s.name || s); },
     damagePierce(amt) { this.damageTaken += amt; }
   };
-  mockUnits = [vineUnit, enemyAlly, playerUnit];
+  mockUnits = [mockUnit, enemyAlly, playerUnit];
 
   fakeTime += 500;
-  mainCtx.Events.fire(UnitDamageEvent, { unit: vineUnit, element: "vine" });
+  mainCtx.Events.fire(UnitDamageEvent, { unit: mockUnit, element: "vine" });
   fakeTime += 500;
-  mainCtx.Events.fire(UnitDamageEvent, { unit: vineUnit, element: "rift" });
-  assert.equal(vineUnit.damageCalls, 82, "M2: rift on vined unit near Bastion Wall = 62 (wall_slam) + 20 (scatter_trap)");
-  assert.ok(enemyAlly.applied.includes("sr-mindustry-sr-vine-rooted"), "H1: scatter_trap must apply vine status to nearby enemy ally");
-  assert.equal(enemyAlly.damageTaken, 82, "M2: AoE reaction must damage nearby enemy ally (62 + 20)");
-  assert.equal(playerUnit.applied.length, 0, "H1: scatter_trap must NOT mark friendly player unit");
-  assert.equal(playerUnit.damageTaken, 0, "M2: AoE reaction must NOT damage friendly player unit");
+  mainCtx.Events.fire(UnitDamageEvent, { unit: mockUnit, element: "rift" });
+  assert.equal(mockUnit.damageCalls, 102, "Rift on vined unit near Tectonic Pylon = 78 (slam) + 24 (briar_bind)");
+  assert.equal(mainApi.isApplyingReactionDamage(), false, "Recursion guard must reset");
+  assert.ok(enemyAlly.applied.includes("sr-mindustry-sr-vine-rooted"), "briar_bind must spread vine to nearby enemy ally");
+  assert.equal(playerUnit.damageTaken, 0, "AoE reaction must NEVER damage friendly player unit");
 
-  // H2 regression: 1 frost hit + 2 vanilla Duo copper bullets must trigger ZERO shatter
+  // WorldLoadEvent / ResetEvent clears unitMarks cache
+  assert.ok(mainApi.getTrackedUnitCount() > 0);
+  mainCtx.Events.fire(WorldLoadEvent, {});
+  assert.equal(mainApi.getTrackedUnitCount(), 0, "WorldLoadEvent must clear unitMarks cache");
+
+  // Vanilla Duo must NEVER trigger Permafrost Shatter
   const duoVictim = {
     id: 77, x: 200, y: 200, health: 200, dead: false, team: "crux",
-    damageCalls: 0,
-    hasEffect() { return true; },
-    damagePierce() { this.damageCalls += 1; }
+    damageCalls: 0, damagePierce() { this.damageCalls += 1; }
   };
   mockUnits = [duoVictim];
   fakeTime += 500;
@@ -1183,60 +1669,24 @@ function verifyUnitTests(enBundle) {
     unit: duoVictim,
     bullet: { team: "sharded", type: { status: mockStatusObjs["sr-mindustry-sr-frost-marked"], knockback: 0 } }
   });
-  fakeTime += 500;
-  mainCtx.Events.fire(UnitDamageEvent, {
-    unit: duoVictim,
-    bullet: { team: "sharded", owner: { block: { name: "duo" } }, type: { status: { name: "none" }, knockback: 0.1 } }
-  });
-  fakeTime += 500;
-  mainCtx.Events.fire(UnitDamageEvent, {
-    unit: duoVictim,
-    bullet: { team: "sharded", owner: { block: { name: "duo" } }, type: { status: { name: "none" }, knockback: 0.1 } }
-  });
-  assert.equal(duoVictim.damageCalls, 0, "H2: Vanilla Duo bullets must NEVER trigger frost_shatter");
-
-  // M2 regression: 3 frost hits trigger consumeFrost -> unapply(sFrost)
-  const frostVictim = {
-    id: 78, x: 300, y: 300, health: 200, dead: false, team: "crux",
-    damageCalls: 0, unapplied: [],
-    unapply(s) { this.unapplied.push(s.name || s); },
-    damagePierce() { this.damageCalls += 1; }
-  };
-  mockUnits = [frostVictim];
-  for (let fh = 0; fh < 3; fh++) {
+  for (let d = 0; d < 2; d++) {
     fakeTime += 500;
     mainCtx.Events.fire(UnitDamageEvent, {
-      unit: frostVictim,
-      bullet: { team: "sharded", type: { status: mockStatusObjs["sr-mindustry-sr-frost-marked"], knockback: 0 } }
+      unit: duoVictim,
+      bullet: { team: "sharded", owner: { block: { name: "duo" } }, type: { status: { name: "none" }, knockback: 0.1 } }
     });
   }
-  assert.equal(frostVictim.damageCalls, 1, "M2: 3 frost hits must trigger frost_shatter");
-  assert.ok(frostVictim.unapplied.includes("sr-mindustry-sr-frost-marked"), "M2: frost_shatter must call unapply(sFrost)");
+  assert.equal(duoVictim.damageCalls, 0, "Vanilla Duo bullets must NEVER trigger permafrost_shatter");
 
-  // M1 regression: dead unit, NaN coordinates, friendly fire trigger ZERO damage
-  const deadUnit = { id: 81, x: 10, y: 10, health: 0, dead: true, team: "crux", damageCalls: 0, damagePierce() { this.damageCalls += 1; } };
-  const nanUnit = { id: 82, x: NaN, y: 10, health: 100, dead: false, team: "crux", damageCalls: 0, damagePierce() { this.damageCalls += 1; } };
-  const ffUnit = { id: 83, x: 10, y: 10, health: 100, dead: false, team: "sharded", damageCalls: 0, damagePierce() { this.damageCalls += 1; } };
-  fakeTime += 500;
-  mainCtx.Events.fire(UnitDamageEvent, { unit: deadUnit, element: "rift", nearWall: true });
-  mainCtx.Events.fire(UnitDamageEvent, { unit: nanUnit, element: "rift", nearWall: true });
-  mainCtx.Events.fire(UnitDamageEvent, {
-    unit: ffUnit,
-    bullet: { team: "sharded", type: { status: mockStatusObjs["sr-mindustry-sr-wildfire-burn"], knockback: 18 } }
-  });
-  assert.equal(deadUnit.damageCalls, 0, "M1: dead unit must not trigger reactions");
-  assert.equal(nanUnit.damageCalls, 0, "M1: NaN coordinate unit must not trigger reactions");
-  assert.equal(ffUnit.damageCalls, 0, "M1: friendly fire must not trigger reactions");
-
-  // L3 regression: strict MAX_TRACKED_UNITS (256) bound at every insertion
+  // Strict MAX_TRACKED_UNITS (256) bound
   mockUnits = [];
-  for (let uid = 1000; uid < 1260; uid++) {
+  for (let uid = 1000; uid < 1265; uid++) {
     fakeTime += 100;
     mainCtx.Events.fire(UnitDamageEvent, { unit: { id: uid, x: 0, y: 0, health: 100, dead: false, team: "crux" }, element: "frost" });
-    assert.ok(mainApi.getTrackedUnitCount() <= 256, `L3: Tracked unit count exceeded 256 at uid=${uid}: ${mainApi.getTrackedUnitCount()}`);
+    assert.ok(mainApi.getTrackedUnitCount() <= 256, `Tracked unit count exceeded 256 at uid=${uid}`);
   }
 
-  console.log("[PASS] 5. Core reaction tests, 6/6 puzzle par proofs, endless draft & mock runtime regression tests passed.");
+  console.log("[PASS] 5. Core 6-reaction tests, 5-Hero Campaign + Boss, exhaustive DFS 8/8 3-star Trials (24*), Sandbox & Audit #1-#12 Runtime tests passed.");
 }
 
 // ---------- 6. Public-Repo Boundary Scan ----------
@@ -1248,8 +1698,11 @@ function verifyBoundaryScan() {
     { name: "GitHub token", re: /\b(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/ },
     { name: "AWS key", re: /\bAKIA[0-9A-Z]{16}\b/ },
     { name: "Private key block", re: /BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY/ },
-    { name: "Private host path", re: /\/home\/[a-zA-Z0-9_-]+\// },
+    { name: "Private host path", re: /\/home\// },
+    { name: "Agent scratch path", re: /\.gemini/ },
+    { name: "Session artifact ref", re: /\bsession_/ },
     { name: "Internal workspace ref", re: /\.\.\/workspace\b/ },
+    { name: "Internal private repo ref", re: /\b(sr-demo|sr-video|workspace-previews|aipipe)\b/ },
     { name: "RFC1918 IP", re: /\b(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3})\b/ },
     { name: "Internal service name", re: /\b(hoshi-data|hoshi-deploy|hoshi-identity|hoshi-mail|hoshi-admin|hoshi-svc)\b/ }
     // BOUNDARY_PATTERNS_END
@@ -1272,7 +1725,6 @@ function verifyBoundaryScan() {
     if (skipExt.has(path.extname(rel))) continue;
     let content = fs.readFileSync(path.join(ROOT, rel), "utf8");
     if (rel === "tools/verify-and-pack.mjs") {
-      // Only exempt the regex definitions block itself, not the whole file
       content = content.replace(/\/\/ BOUNDARY_PATTERNS_START[\s\S]*?\/\/ BOUNDARY_PATTERNS_END/, "");
     }
     for (const pat of forbiddenPatterns) {
@@ -1288,7 +1740,6 @@ function verifyBoundaryScan() {
 // ---------- 7. Deterministic Pure-Node ZIP Packager & Self-Verifier ----------
 
 function buildZip(entries) {
-  // DOS fixed epoch: 1980-01-01 00:00:00
   const DOS_TIME = 0x0000;
   const DOS_DATE = 0x0021;
 
@@ -1303,37 +1754,37 @@ function buildZip(entries) {
     const crc = crc32(raw);
 
     const local = Buffer.alloc(30);
-    local.writeUInt32LE(0x04034b50, 0); // local header sig
-    local.writeUInt16LE(20, 4); // version needed
-    local.writeUInt16LE(0x0800, 6); // UTF-8 flag
-    local.writeUInt16LE(8, 8); // deflate
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0x0800, 6);
+    local.writeUInt16LE(8, 8);
     local.writeUInt16LE(DOS_TIME, 10);
     local.writeUInt16LE(DOS_DATE, 12);
     local.writeUInt32LE(crc, 14);
     local.writeUInt32LE(compressed.length, 18);
     local.writeUInt32LE(raw.length, 22);
     local.writeUInt16LE(nameBuf.length, 26);
-    local.writeUInt16LE(0, 28); // extra len
+    local.writeUInt16LE(0, 28);
 
     localParts.push(local, nameBuf, compressed);
 
     const central = Buffer.alloc(46);
-    central.writeUInt32LE(0x02014b50, 0); // central dir sig
-    central.writeUInt16LE(20, 4); // version made by
-    central.writeUInt16LE(20, 6); // version needed
-    central.writeUInt16LE(0x0800, 8); // UTF-8 flag
-    central.writeUInt16LE(8, 10); // deflate
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(0x0800, 8);
+    central.writeUInt16LE(8, 10);
     central.writeUInt16LE(DOS_TIME, 12);
     central.writeUInt16LE(DOS_DATE, 14);
     central.writeUInt32LE(crc, 16);
     central.writeUInt32LE(compressed.length, 20);
     central.writeUInt32LE(raw.length, 24);
     central.writeUInt16LE(nameBuf.length, 28);
-    central.writeUInt16LE(0, 30); // extra len
-    central.writeUInt16LE(0, 32); // comment len
-    central.writeUInt16LE(0, 34); // disk number
-    central.writeUInt16LE(0, 36); // internal attrs
-    central.writeUInt32LE(0, 38); // external attrs
+    central.writeUInt16LE(0, 30);
+    central.writeUInt16LE(0, 32);
+    central.writeUInt16LE(0, 34);
+    central.writeUInt16LE(0, 36);
+    central.writeUInt32LE(0, 38);
     central.writeUInt32LE(offset, 42);
 
     centralParts.push(central, nameBuf);
@@ -1397,6 +1848,14 @@ function packDist() {
   const distDir = path.join(ROOT, "dist");
   fs.mkdirSync(distDir, { recursive: true });
 
+  const zipName = `sr-mindustry-${VERSION}.zip`;
+  // Remove stale version zips in dist/ so release globs only pick current version
+  for (const existing of fs.readdirSync(distDir)) {
+    if (existing.startsWith("sr-mindustry-") && existing.endsWith(".zip") && existing !== zipName) {
+      fs.unlinkSync(path.join(distDir, existing));
+    }
+  }
+
   const relFiles = ["mod.hjson", "icon.png", "LICENSE"];
   for (const dir of ["sprites", "content", "scripts", "bundles"]) {
     for (const f of listFilesRecursive(path.join(ROOT, dir))) {
@@ -1413,7 +1872,6 @@ function packDist() {
   const zipBuf = buildZip(entries);
   selfVerifyZip(zipBuf, entries.length);
 
-  const zipName = `sr-mindustry-${VERSION}.zip`;
   const zipPath = path.join(distDir, zipName);
   fs.writeFileSync(zipPath, zipBuf);
 

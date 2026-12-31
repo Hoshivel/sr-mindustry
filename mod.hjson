@@ -1,16 +1,17 @@
 name: "sr-mindustry"
 displayName: "Shattered Realms: Elemental Maze TD"
 author: "Hoshivel"
-version: "0.1.0"
+version: "1.0.0"
 minGameVersion: "146"
 repo: "Hoshivel/sr-mindustry"
 description: '''
-Elemental Maze TD inspired by Shattered Realms (Mindustry v7 146+ & v8 160+, PC & Android).
+Shattered Realms: Elemental Maze TD v1.0.0 for Mindustry v7 (146+) & v8 (160+), PC & Android.
 
-Features 4 elemental power turrets (Flame Pylon, Frost Obelisk, Vine Snare, Rift Repulsor), Bastion Wall resonance defense, 5 cross-turret elemental chain reactions, and the Star Conduit 6x6 Astrolabe tactical puzzle & endless relic draft mini-game.
+Features 6 elemental power turrets (Flame Pylon, Frost Obelisk, Vine Snare, Rift Repulsor, Storm Capacitor, Astral Prism), 4 tactical defense blocks (Bastion Wall, Star Conduit, Cryo Mender, Tectonic Pylon), 6 cross-turret elemental chain reactions & statuses, and the Celestial-Atlas Tactical Simulator UI: 5-Hero Branching Constellation Campaign + Star Colossus Boss, 8 Elemental Alchemy Trials (24 stars), and Live Terrain-Reaction Sandbox & Codex.
 
-Official site: https://sr.hoshivel.com/?utm_source=sr_mindustry&utm_medium=mod_about
 Browser tactical demo: https://demo.sr.hoshivel.com/?utm_source=sr_mindustry&utm_medium=mod_about
+Official site: https://sr.hoshivel.com/?utm_source=sr_mindustry&utm_medium=mod_about
+Hoshivel portal: https://hoshivel.com/?utm_source=sr_mindustry&utm_medium=mod_about
 
-Note: iOS builds disable Rhino JS mods; HJSON blocks still load, while reactions and the Astrolabe UI require PC or Android.
+Note: iOS builds disable Rhino JS mods; all 10 HJSON blocks and 6 status effects still load, while scripted elemental chain reactions and the Tactical Simulator UI require PC or Android.
 '''
