@@ -43,3 +43,11 @@ jobs:
             dist/SHA256SUMS.txt
           retention-days: 30
           if-no-files-found: error
+
+  security:
+    needs: [verify]
+    uses: ./.github/workflows/security.yml
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
